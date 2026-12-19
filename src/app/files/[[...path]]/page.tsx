@@ -38,7 +38,7 @@ async function FolderView({ params }: Pick<PageProps<"/files/[[...path]]">, "par
   await requireSession();
   const { path } = await params;
   const folder = folderFromSegments(path);
-  if (!isSafePath(folder)) notFound();
+  if (folder === null || !isSafePath(folder)) notFound();
 
   let listing: Listing;
   try {

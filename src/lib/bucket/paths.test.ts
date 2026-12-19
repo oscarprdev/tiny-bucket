@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { baseName, encodePath, fileUrl, isSafePath, parentFolder, toFolderPath, validateName } from "./paths";
+import {
+  baseName,
+  encodePath,
+  fileUrl,
+  folderFromSegments,
+  folderHref,
+  isSafePath,
+  parentFolder,
+  toFolderPath,
+  validateName,
+} from "./paths";
 
 describe("isSafePath", () => {
   it.each(["", "notes.txt", "photos/", "photos/2026/cat.png", "café/ñandú.png", "a b/c#d?.txt"])(
@@ -38,6 +48,23 @@ describe("validateName", () => {
     ["é".repeat(128), "That name is too long."],
   ])("rejects %j", (name, message) => {
     expect(validateName(name)).toBe(message);
+  });
+});
+
+describe("folderFromSegments", () => {
+  it("decodes the URL-encoded segments Next.js passes to pages", () => {
+    expect(folderFromSegments(["my%20photos", "caf%C3%A9"])).toBe("my photos/café/");
+    expect(folderFromSegments(undefined)).toBe("");
+  });
+
+  it("round-trips with folderHref", () => {
+    const folder = "Archive 2026/100% done/";
+    const segments = folderHref(folder).replace("/files/", "").split("/");
+    expect(folderFromSegments(segments)).toBe(folder);
+  });
+
+  it("returns null for broken encoding", () => {
+    expect(folderFromSegments(["bad%E0%A4%A"])).toBeNull();
   });
 });
 

@@ -16,10 +16,18 @@ export function encodePath(path: string): string {
   return path.split("/").map(encodeURIComponent).join("/");
 }
 
-/** Builds a folder path from decoded route segments. */
-export function folderFromSegments(segments: string[] | undefined): string {
+/**
+ * Builds a folder path from a page's route segments. Next.js passes page params
+ * still URL-encoded ("my%20photos"), so each one is decoded here. Returns null
+ * when a segment isn't valid encoding.
+ */
+export function folderFromSegments(segments: string[] | undefined): string | null {
   if (!segments?.length) return "";
-  return `${segments.join("/")}/`;
+  try {
+    return `${segments.map((segment) => decodeURIComponent(segment)).join("/")}/`;
+  } catch {
+    return null;
+  }
 }
 
 /** Splits a folder path into its names: "a/b/" -> ["a", "b"]. */
