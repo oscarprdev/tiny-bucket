@@ -79,9 +79,14 @@ export class BucketClient {
     this.#fetch = fetchImpl;
   }
 
-  async list(folder: string, options: { cursor?: string; limit?: number } = {}): Promise<Listing> {
+  /** Lists a folder's direct children, or every file below it when `recursive` is set. */
+  async list(
+    folder: string,
+    options: { cursor?: string; limit?: number; recursive?: boolean } = {},
+  ): Promise<Listing> {
     const params = new URLSearchParams({ folder, limit: String(options.limit ?? 1000) });
     if (options.cursor) params.set("cursor", options.cursor);
+    if (options.recursive) params.set("recursive", "true");
     const data = await this.#json<ApiListing>(`/v1/objects?${params}`);
     return {
       folder: data.folder,

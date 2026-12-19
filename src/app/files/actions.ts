@@ -7,12 +7,46 @@ import { describeError } from "@/lib/bucket/errors";
 import { baseName, isSafePath, parentFolder, toFolderPath, validateName } from "@/lib/bucket/paths";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
+export type FoldersResult = { ok: true; folders: string[] } | { ok: false; error: string };
+
+/** Pages of 1,000 objects read when collecting folders. */
+const MAX_FOLDER_PAGES = 20;
 
 /*
  * Server Actions are public endpoints: each one checks the session and every
  * argument, even though the UI only sends well-formed values. Paths ending in
  * "/" are folders.
  */
+
+/**
+ * Every folder in the bucket, sorted, for the "move to" picker. Folders come
+ * from empty-folder markers and from the parents of every file, since the
+ * bucket only stores keys.
+ */
+export async function listFolders(): Promise<FoldersResult> {
+  if (!(await isSignedIn())) return signedOut;
+
+  const found = new Set<string>();
+  const add = (path: string) => {
+    for (let current = path; current; current = parentFolder(current)) found.add(current);
+  };
+
+  try {
+    const bucket = getBucket();
+    let cursor: string | undefined;
+    for (let page = 0; page < MAX_FOLDER_PAGES; page += 1) {
+      const listing = await bucket.list("", { cursor, recursive: true });
+      for (const folder of listing.folders) add(folder.path);
+      for (const file of listing.files) add(file.folder);
+      if (!listing.nextCursor) break;
+      cursor = listing.nextCursor;
+    }
+  } catch (error) {
+    return { ok: false, error: describeError(error) };
+  }
+
+  return { ok: true, folders: [...found].filter(isSafePath).sort((a, b) => a.localeCompare(b)) };
+}
 
 export async function createFolder(parent: string, name: string): Promise<ActionResult> {
   if (!(await isSignedIn())) return signedOut;
@@ -62,7 +96,7 @@ export async function deleteItem(path: string): Promise<ActionResult> {
 }
 
 const invalidRequest: ActionResult = { ok: false, error: "That request isn't valid. Refresh and try again." };
-const signedOut: ActionResult = { ok: false, error: "You've been signed out. Refresh the page to sign in again." };
+const signedOut = { ok: false, error: "You've been signed out. Refresh the page to sign in again." } as const;
 
 function isString(...values: unknown[]): boolean {
   return values.every((value) => typeof value === "string");
