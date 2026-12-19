@@ -1,9 +1,11 @@
 "use client";
 
-import { useRef } from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
 import { Upload04Icon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { useRef } from "react";
+
 import { Button } from "@/components/ui/button";
+
 import { useUploads } from "./upload-provider";
 
 type UploadButtonProps = {

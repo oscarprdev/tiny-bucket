@@ -1,5 +1,4 @@
 import "server-only";
-
 import { encodePath } from "./paths";
 import type { BucketFile, BucketFolder, Listing, MoveResult } from "./types";
 
@@ -80,10 +79,7 @@ export class BucketClient {
   }
 
   /** Lists a folder's direct children, or every file below it when `recursive` is set. */
-  async list(
-    folder: string,
-    options: { cursor?: string; limit?: number; recursive?: boolean } = {},
-  ): Promise<Listing> {
+  async list(folder: string, options: { cursor?: string; limit?: number; recursive?: boolean } = {}): Promise<Listing> {
     const params = new URLSearchParams({ folder, limit: String(options.limit ?? 1000) });
     if (options.cursor) params.set("cursor", options.cursor);
     if (options.recursive) params.set("recursive", "true");

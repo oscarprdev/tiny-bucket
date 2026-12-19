@@ -1,6 +1,8 @@
 "use client";
 
 import { useId, useState, useTransition, type FormEvent } from "react";
+
+import type { ActionResult } from "@/app/files/actions";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,7 +16,6 @@ import {
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import type { ActionResult } from "@/app/files/actions";
 
 type PromptDialogProps = {
   open: boolean;

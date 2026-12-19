@@ -1,7 +1,8 @@
 import Link from "next/link";
+
+import { logout } from "@/app/login/actions";
 import { Button } from "@/components/ui/button";
 import { UploadProvider } from "@/components/uploads/upload-provider";
-import { logout } from "@/app/login/actions";
 
 export default function FilesLayout({ children }: LayoutProps<"/files">) {
   return (

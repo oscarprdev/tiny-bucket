@@ -1,6 +1,8 @@
-import { Suspense } from "react";
 import type { Metadata } from "next";
+import { Suspense } from "react";
+
 import { Skeleton } from "@/components/ui/skeleton";
+
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -11,7 +13,7 @@ export default function LoginPage() {
       <div className="flex w-full max-w-sm flex-col gap-8">
         <div className="flex flex-col gap-2">
           <h1 className="text-2xl font-semibold text-balance">Tiny Bucket</h1>
-          <p className="text-sm text-muted-foreground text-pretty">Enter your password to open your bucket.</p>
+          <p className="text-sm text-pretty text-muted-foreground">Enter your password to open your bucket.</p>
         </div>
         <Suspense
           fallback={

@@ -3,9 +3,7 @@ import { encodePath } from "./bucket/paths";
 /** JSON body returned by PUT /api/files/[...key] when an upload fails. */
 export type UploadErrorBody = { error: string; code: string };
 
-export type UploadResult =
-  | { ok: true }
-  | { ok: false; conflict: boolean; message: string };
+export type UploadResult = { ok: true } | { ok: false; conflict: boolean; message: string };
 
 type UploadOptions = {
   overwrite?: boolean;

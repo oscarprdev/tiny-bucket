@@ -1,9 +1,11 @@
 "use client";
 
-import { HugeiconsIcon } from "@hugeicons/react";
 import { Cancel01Icon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
+
 import { Button } from "@/components/ui/button";
 import { formatBytes, pluralize } from "@/lib/format";
+
 import type { UploadItem } from "./upload-provider";
 
 type UploadTrayProps = {
@@ -55,7 +57,7 @@ export function UploadTray({ items, onReplace, onRetry, onDismiss }: UploadTrayP
             </div>
             {item.status === "uploading" && <ProgressLine value={item.size ? item.loaded / item.size : 1} />}
             {(item.status === "failed" || item.status === "conflict") && (
-              <p className="text-xs text-destructive text-pretty">{item.error}</p>
+              <p className="text-xs text-pretty text-destructive">{item.error}</p>
             )}
           </li>
         ))}

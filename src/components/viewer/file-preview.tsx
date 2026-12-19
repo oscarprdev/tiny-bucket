@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Image from "next/image";
-import { Spinner } from "@/components/ui/spinner";
+import { useEffect, useState } from "react";
+
 import { FileIcon } from "@/components/browser/file-icon";
+import { Spinner } from "@/components/ui/spinner";
 import { fileUrl } from "@/lib/bucket/paths";
 import type { BucketFile } from "@/lib/bucket/types";
 import { fileKind, formatBytes } from "@/lib/format";
@@ -67,7 +68,7 @@ function TextPreview({ src, size }: { src: string; size: number }) {
 
   return (
     <div className="flex size-full flex-col overflow-auto">
-      <pre className="flex-1 p-6 font-mono text-[0.8125rem] leading-relaxed whitespace-pre-wrap break-words">
+      <pre className="flex-1 p-6 font-mono text-[0.8125rem] leading-relaxed break-words whitespace-pre-wrap">
         {state.text}
       </pre>
       {size > TEXT_PREVIEW_BYTES && (

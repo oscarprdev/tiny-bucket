@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+
 import { FileViewer } from "@/components/viewer/file-viewer";
 import { fileUrl } from "@/lib/bucket/paths";
 import type { BucketFile } from "@/lib/bucket/types";
 import { formatBytes, formatDate } from "@/lib/format";
+
 import { FileThumbnail, type GridFile } from "./file-thumbnail";
 import { ItemActions } from "./item-actions";
 

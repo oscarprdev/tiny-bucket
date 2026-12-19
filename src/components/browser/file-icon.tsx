@@ -1,4 +1,3 @@
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import {
   File01Icon,
   Image01Icon,
@@ -8,6 +7,8 @@ import {
   Video01Icon,
   Zip01Icon,
 } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
+
 import type { FileKind } from "@/lib/format";
 
 const icons: Record<FileKind, IconSvgElement> = {

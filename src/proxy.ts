@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth/token";
 
 /**

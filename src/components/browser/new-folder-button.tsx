@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
 import { FolderAddIcon } from "@hugeicons/core-free-icons";
-import { Button } from "@/components/ui/button";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { useState } from "react";
+
 import { createFolder } from "@/app/files/actions";
+import { Button } from "@/components/ui/button";
 import { folderName, validateName } from "@/lib/bucket/paths";
+
 import { PromptDialog } from "./prompt-dialog";
 
 /** Creates an empty folder inside `parent`. */

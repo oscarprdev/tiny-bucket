@@ -1,17 +1,18 @@
-import { Suspense } from "react";
+import { Alert02Icon, FolderOpenIcon } from "@hugeicons/core-free-icons";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Alert02Icon, FolderOpenIcon } from "@hugeicons/core-free-icons";
-import { buttonVariants } from "@/components/ui/button";
+import { Suspense } from "react";
+
 import { FileGrid } from "@/components/browser/file-grid";
+import type { GridFile } from "@/components/browser/file-thumbnail";
 import { FolderGrid } from "@/components/browser/folder-grid";
 import { FolderHeader } from "@/components/browser/folder-header";
 import { FolderMessage } from "@/components/browser/folder-message";
 import { FolderSkeleton } from "@/components/browser/folder-skeleton";
 import { NewFolderButton } from "@/components/browser/new-folder-button";
+import { buttonVariants } from "@/components/ui/button";
 import { UploadButton } from "@/components/uploads/upload-button";
 import { UploadDropZone } from "@/components/uploads/upload-drop-zone";
-import type { GridFile } from "@/components/browser/file-thumbnail";
 import { requireSession } from "@/lib/auth/session";
 import { createFileToken } from "@/lib/auth/token";
 import { getBucket } from "@/lib/bucket/client";

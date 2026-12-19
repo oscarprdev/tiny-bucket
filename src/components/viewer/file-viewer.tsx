@@ -1,15 +1,17 @@
 "use client";
 
-import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon, ArrowRight01Icon, Download04Icon, Link01Icon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
+
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { copyLink } from "@/lib/clipboard";
-import { cn } from "@/lib/utils";
 import { fileUrl } from "@/lib/bucket/paths";
 import type { BucketFile } from "@/lib/bucket/types";
+import { copyLink } from "@/lib/clipboard";
 import { formatBytes, formatDateTime } from "@/lib/format";
+import { cn } from "@/lib/utils";
+
 import { FilePreview } from "./file-preview";
 
 type FileViewerProps = {

@@ -1,7 +1,9 @@
 import Image from "next/image";
-import { cn } from "@/lib/utils";
+
 import type { BucketFile } from "@/lib/bucket/types";
 import { extensionLabel, fileKind } from "@/lib/format";
+import { cn } from "@/lib/utils";
+
 import { FileIcon } from "./file-icon";
 
 /** A file as shown in the grid. */
@@ -17,7 +19,9 @@ export function FileThumbnail({ file, className }: { file: GridFile; className?:
   const kind = fileKind(file.contentType, file.name);
 
   return (
-    <div className={cn("relative grid aspect-square place-items-center overflow-hidden rounded-2xl bg-muted", className)}>
+    <div
+      className={cn("relative grid aspect-square place-items-center overflow-hidden rounded-2xl bg-muted", className)}
+    >
       {file.thumbnailUrl ? (
         <Image
           src={file.thumbnailUrl}

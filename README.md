@@ -56,13 +56,13 @@ When you deploy it:
 Browser ──> Next.js (this app) ──> my-r2-bucket proxy ──> R2
 ```
 
-| Operation | Where |
-| --- | --- |
-| List a folder | Server Component in `src/app/files/[[...path]]/page.tsx` |
-| Upload | `PUT /api/files/[...key]`, streamed to the proxy as it arrives |
-| View and download | `GET /api/files/[...key]`, passes Range and ETag through |
-| Create folder, rename, move, delete | Server Actions in `src/app/files/actions.ts` |
-| Sign in and out | `src/app/login/`, sessions in `src/lib/auth/`, early redirect in `src/proxy.ts` |
+| Operation                           | Where                                                                           |
+| ----------------------------------- | ------------------------------------------------------------------------------- |
+| List a folder                       | Server Component in `src/app/files/[[...path]]/page.tsx`                        |
+| Upload                              | `PUT /api/files/[...key]`, streamed to the proxy as it arrives                  |
+| View and download                   | `GET /api/files/[...key]`, passes Range and ETag through                        |
+| Create folder, rename, move, delete | Server Actions in `src/app/files/actions.ts`                                    |
+| Sign in and out                     | `src/app/login/`, sessions in `src/lib/auth/`, early redirect in `src/proxy.ts` |
 
 ```
 src/proxy.ts              redirects signed-out visitors to /login
@@ -79,11 +79,11 @@ src/lib/bucket/           server-only proxy client, error messages, shared path 
 
 ## Scripts
 
-| Command | What it does |
-| --- | --- |
-| `pnpm dev` | Start the dev server |
-| `pnpm build` | Production build (also type checks) |
+| Command          | What it does                            |
+| ---------------- | --------------------------------------- |
+| `pnpm dev`       | Start the dev server                    |
+| `pnpm build`     | Production build (also type checks)     |
 | `pnpm typecheck` | Generate route types and run TypeScript |
-| `pnpm lint` | ESLint |
+| `pnpm lint`      | ESLint                                  |
 
 TypeScript 7 runs `tsc`. TypeScript 6 is installed alongside it as `typescript` because typescript-eslint still needs its API, as the Next.js docs recommend.

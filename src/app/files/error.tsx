@@ -1,8 +1,9 @@
 "use client";
 
 import { Alert02Icon } from "@hugeicons/core-free-icons";
-import { Button } from "@/components/ui/button";
+
 import { FolderMessage } from "@/components/browser/folder-message";
+import { Button } from "@/components/ui/button";
 
 export default function FilesError({ retry }: { error: unknown; retry: () => void }) {
   return (

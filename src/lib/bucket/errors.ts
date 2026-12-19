@@ -1,5 +1,4 @@
 import "server-only";
-
 import { BucketError } from "./client";
 
 /** Turns any failure into a short sentence that can be shown next to the action. */

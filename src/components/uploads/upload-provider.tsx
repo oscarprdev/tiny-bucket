@@ -1,9 +1,11 @@
 "use client";
 
-import { createContext, use, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { createContext, use, useEffect, useRef, useState, type ReactNode } from "react";
+
 import { joinPath } from "@/lib/bucket/paths";
 import { uploadFile } from "@/lib/upload";
+
 import { UploadTray } from "./upload-tray";
 
 /** Files uploaded at the same time. */

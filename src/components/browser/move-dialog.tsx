@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useId, useState, useTransition, type FormEvent, type KeyboardEvent } from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
 import { Folder01Icon, FolderAddIcon } from "@hugeicons/core-free-icons";
-import { cn } from "@/lib/utils";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { useEffect, useId, useState, useTransition, type FormEvent, type KeyboardEvent } from "react";
+
+import { listFolders, moveItem } from "@/app/files/actions";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,9 +18,9 @@ import {
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { listFolders, moveItem } from "@/app/files/actions";
 import { folderOptions, type FolderOption } from "@/lib/bucket/folders";
 import { baseName, folderName, folderSegments, ROOT_NAME } from "@/lib/bucket/paths";
+import { cn } from "@/lib/utils";
 
 type MoveDialogProps = {
   /** File key, or folder path ending in "/". */
@@ -102,7 +103,9 @@ function MoveForm({ path, onDone }: { path: string; onDone: () => void }) {
     <form onSubmit={handleSubmit} className="grid gap-6">
       <DialogHeader>
         <DialogTitle>Move “{baseName(path)}”</DialogTitle>
-        <DialogDescription className="text-pretty">Type to find a folder, or a new path to create one.</DialogDescription>
+        <DialogDescription className="text-pretty">
+          Type to find a folder, or a new path to create one.
+        </DialogDescription>
       </DialogHeader>
       <Field data-invalid={Boolean(error)}>
         <FieldLabel htmlFor={id} className="sr-only">

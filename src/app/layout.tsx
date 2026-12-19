@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Figtree, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "next-themes";
-import { cn } from "@/lib/utils";
+import { Figtree, Geist_Mono } from "next/font/google";
+
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+
 import "./globals.css";
 
 const figtree = Figtree({ subsets: ["latin"], variable: "--font-sans" });

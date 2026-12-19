@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
+
+import { deleteItem } from "@/app/files/actions";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,7 +14,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Spinner } from "@/components/ui/spinner";
-import { deleteItem } from "@/app/files/actions";
 import { baseName } from "@/lib/bucket/paths";
 
 type DeleteDialogProps = {
@@ -60,7 +61,7 @@ export function DeleteDialog({ path, open, onOpenChange, onDeleted }: DeleteDial
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error && (
-          <p role="alert" className="text-sm text-destructive text-pretty">
+          <p role="alert" className="text-sm text-pretty text-destructive">
             {error}
           </p>
         )}

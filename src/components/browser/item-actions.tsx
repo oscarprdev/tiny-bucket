@@ -1,7 +1,5 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Delete02Icon,
   Download04Icon,
@@ -10,7 +8,10 @@ import {
   MoreHorizontalIcon,
   PencilEdit01Icon,
 } from "@hugeicons/core-free-icons";
-import { cn } from "@/lib/utils";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { useState, type ReactNode } from "react";
+
+import { renameItem } from "@/app/files/actions";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
 import {
@@ -20,10 +21,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { renameItem } from "@/app/files/actions";
-import { copyLink } from "@/lib/clipboard";
 import { baseName, fileUrl, validateName } from "@/lib/bucket/paths";
 import type { BucketFile, BucketFolder } from "@/lib/bucket/types";
+import { copyLink } from "@/lib/clipboard";
+import { cn } from "@/lib/utils";
+
 import { DeleteDialog } from "./delete-dialog";
 import { MoveDialog } from "./move-dialog";
 import { PromptDialog } from "./prompt-dialog";

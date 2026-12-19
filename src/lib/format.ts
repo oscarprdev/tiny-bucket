@@ -63,5 +63,10 @@ export function fileKind(contentType: string, name: string): FileKind {
 /** Short uppercase extension used as a label: "photo.webp" -> "WEBP". */
 export function extensionLabel(name: string): string {
   const dot = name.lastIndexOf(".");
-  return dot > 0 ? name.slice(dot + 1).toUpperCase().slice(0, 5) : "";
+  return dot > 0
+    ? name
+        .slice(dot + 1)
+        .toUpperCase()
+        .slice(0, 5)
+    : "";
 }

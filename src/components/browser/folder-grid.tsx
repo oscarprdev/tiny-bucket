@@ -1,8 +1,10 @@
-import Link from "next/link";
-import { HugeiconsIcon } from "@hugeicons/react";
 import { Folder01Icon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
+import Link from "next/link";
+
 import { folderHref } from "@/lib/bucket/paths";
 import type { BucketFolder } from "@/lib/bucket/types";
+
 import { ItemActions } from "./item-actions";
 
 export function FolderGrid({ folders }: { folders: BucketFolder[] }) {

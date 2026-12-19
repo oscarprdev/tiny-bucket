@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
 import { CloudUploadIcon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
+
 import { folderName } from "@/lib/bucket/paths";
+
 import { useUploads } from "./upload-provider";
 
 /** Lets you drop files anywhere on the page to upload them into `folder`. */
@@ -58,9 +60,7 @@ export function UploadDropZone({ folder }: { folder: string }) {
     <div className="pointer-events-none fixed inset-0 z-50 grid place-items-center bg-background/85 p-6">
       <div className="flex flex-col items-center gap-3 text-center">
         <HugeiconsIcon icon={CloudUploadIcon} strokeWidth={1.5} className="size-10 text-muted-foreground" aria-hidden />
-        <p className="text-lg font-medium text-balance">
-          Drop to upload to {folderName(folder)}
-        </p>
+        <p className="text-lg font-medium text-balance">Drop to upload to {folderName(folder)}</p>
       </div>
     </div>
   );

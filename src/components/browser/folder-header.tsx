@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
+
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -31,17 +32,14 @@ export function FolderHeader({ folder, summary, actions }: FolderHeaderProps) {
               {ancestors.map((name, index) => {
                 const path = segments.slice(0, index).join("/");
                 return (
-                <Fragment key={path}>
-                  <BreadcrumbItem>
-                    <BreadcrumbLink
-                      render={<Link href={folderHref(path)} />}
-                      className="max-w-48 truncate"
-                    >
-                      {name}
-                    </BreadcrumbLink>
-                  </BreadcrumbItem>
-                  <BreadcrumbSeparator />
-                </Fragment>
+                  <Fragment key={path}>
+                    <BreadcrumbItem>
+                      <BreadcrumbLink render={<Link href={folderHref(path)} />} className="max-w-48 truncate">
+                        {name}
+                      </BreadcrumbLink>
+                    </BreadcrumbItem>
+                    <BreadcrumbSeparator />
+                  </Fragment>
                 );
               })}
             </BreadcrumbList>

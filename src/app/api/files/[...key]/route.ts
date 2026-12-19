@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+
 import { isSignedIn } from "@/lib/auth/session";
 import { verifyFileToken } from "@/lib/auth/token";
 import { BucketError, getBucket } from "@/lib/bucket/client";
@@ -21,7 +22,8 @@ const passthroughHeaders = [
  * downloads when opened directly; <img> previews still work because browsers
  * ignore Content-Disposition for images.
  */
-const activeContentType = /^(text\/html|application\/xhtml\+xml|image\/svg\+xml|text\/xml|application\/xml|[a-z]+\/(x-)?javascript)\b/i;
+const activeContentType =
+  /^(text\/html|application\/xhtml\+xml|image\/svg\+xml|text\/xml|application\/xml|[a-z]+\/(x-)?javascript)\b/i;
 
 /**
  * Streams a file from the bucket for previews and downloads. Range and
