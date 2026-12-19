@@ -1,0 +1,117 @@
+"use client";
+
+import { HugeiconsIcon } from "@hugeicons/react";
+import { ArrowLeft01Icon, ArrowRight01Icon, Download04Icon, Link01Icon } from "@hugeicons/core-free-icons";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { copyLink } from "@/lib/clipboard";
+import { cn } from "@/lib/utils";
+import { fileUrl } from "@/lib/bucket/paths";
+import type { BucketFile } from "@/lib/bucket/types";
+import { formatBytes, formatDateTime } from "@/lib/format";
+import { FilePreview } from "./file-preview";
+
+type FileViewerProps = {
+  files: BucketFile[];
+  /** Index of the open file, or null when the viewer is closed. */
+  index: number | null;
+  onIndexChange: (index: number | null) => void;
+};
+
+/** Full-size preview of a file. Arrow keys step through the folder's files. */
+export function FileViewer({ files, index, onIndexChange }: FileViewerProps) {
+  const file = index === null ? undefined : files[index];
+  const hasPrevious = index !== null && index > 0;
+  const hasNext = index !== null && index < files.length - 1;
+
+  function step(delta: -1 | 1) {
+    if (index === null) return;
+    const next = index + delta;
+    if (next >= 0 && next < files.length) onIndexChange(next);
+  }
+
+  return (
+    <Dialog open={file !== undefined} onOpenChange={(open) => !open && onIndexChange(null)}>
+      <DialogContent
+        className="gap-0 overflow-hidden p-0 sm:max-w-5xl"
+        onKeyDown={(event) => {
+          const target = event.target as HTMLElement;
+          if (target.closest("video, audio, input, textarea")) return;
+          if (event.key === "ArrowLeft") step(-1);
+          if (event.key === "ArrowRight") step(1);
+        }}
+      >
+        {file && (
+          <>
+            <div className="group/preview relative grid h-[min(70dvh,48rem)] place-items-center bg-muted">
+              <FilePreview file={file} />
+              {hasPrevious && (
+                <StepButton side="left" label="Previous file" onClick={() => step(-1)} icon={ArrowLeft01Icon} />
+              )}
+              {hasNext && <StepButton side="right" label="Next file" onClick={() => step(1)} icon={ArrowRight01Icon} />}
+            </div>
+            <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+              <div className="flex min-w-0 flex-col gap-1">
+                <DialogTitle className="truncate leading-snug">{file.name}</DialogTitle>
+                <DialogDescription className="tabular-nums">
+                  {formatBytes(file.size)} · {file.contentType} · {formatDateTime(file.lastModified)}
+                </DialogDescription>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                {file.publicUrl && <CopyLinkButton url={file.publicUrl} />}
+                <Button
+                  variant="secondary"
+                  onClick={() => window.location.assign(fileUrl(file.key, { download: true }))}
+                >
+                  <HugeiconsIcon icon={Download04Icon} strokeWidth={2} data-icon="inline-start" />
+                  Download
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function CopyLinkButton({ url }: { url: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={<Button variant="ghost" size="icon" aria-label="Copy public link" onClick={() => copyLink(url)} />}
+      >
+        <HugeiconsIcon icon={Link01Icon} strokeWidth={2} />
+      </TooltipTrigger>
+      <TooltipContent>Copy public link</TooltipContent>
+    </Tooltip>
+  );
+}
+
+function StepButton({
+  side,
+  label,
+  icon,
+  onClick,
+}: {
+  side: "left" | "right";
+  label: string;
+  icon: typeof ArrowLeft01Icon;
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      variant="secondary"
+      size="icon"
+      aria-label={label}
+      onClick={onClick}
+      className={cn(
+        "absolute top-1/2 -translate-y-1/2 opacity-0 shadow-sm transition-opacity group-hover/preview:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
+        side === "left" ? "left-4" : "right-4",
+      )}
+    >
+      <HugeiconsIcon icon={icon} strokeWidth={2} />
+    </Button>
+  );
+}

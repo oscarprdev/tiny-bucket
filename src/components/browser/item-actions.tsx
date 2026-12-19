@@ -10,7 +10,6 @@ import {
   MoreHorizontalIcon,
   PencilEdit01Icon,
 } from "@hugeicons/core-free-icons";
-import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
@@ -22,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { moveItem, renameItem } from "@/app/files/actions";
+import { copyLink } from "@/lib/clipboard";
 import { baseName, fileUrl, parentFolder, validateName } from "@/lib/bucket/paths";
 import type { BucketFile, BucketFolder } from "@/lib/bucket/types";
 import { DeleteDialog } from "./delete-dialog";
@@ -143,13 +143,4 @@ function FileMenuItems({ file }: { file: BucketFile }) {
       <DropdownMenuSeparator />
     </>
   );
-}
-
-export async function copyLink(url: string) {
-  try {
-    await navigator.clipboard.writeText(url);
-    toast.success("Link copied");
-  } catch {
-    toast.error("Couldn't copy the link. Your browser blocked clipboard access.");
-  }
 }
