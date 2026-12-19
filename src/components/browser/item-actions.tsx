@@ -20,11 +20,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { moveItem, renameItem } from "@/app/files/actions";
+import { renameItem } from "@/app/files/actions";
 import { copyLink } from "@/lib/clipboard";
-import { baseName, fileUrl, parentFolder, validateName } from "@/lib/bucket/paths";
+import { baseName, fileUrl, validateName } from "@/lib/bucket/paths";
 import type { BucketFile, BucketFolder } from "@/lib/bucket/types";
 import { DeleteDialog } from "./delete-dialog";
+import { MoveDialog } from "./move-dialog";
 import { PromptDialog } from "./prompt-dialog";
 
 export type BrowserItem = { type: "file"; file: BucketFile } | { type: "folder"; folder: BucketFolder };
@@ -89,17 +90,7 @@ export function ItemActions({ item, children, className, triggerClassName }: Ite
         validate={validateName}
         onSubmit={(value) => renameItem(path, value)}
       />
-      <PromptDialog
-        open={dialog === "move"}
-        onOpenChange={closeDialog}
-        title={`Move “${name}”`}
-        description="Type the path of the destination folder. Leave it empty to move to All files. Missing folders are created."
-        label="Destination folder"
-        defaultValue={parentFolder(path).replace(/\/$/, "")}
-        placeholder="photos/2026"
-        submitLabel="Move"
-        onSubmit={(value) => moveItem(path, value)}
-      />
+      <MoveDialog path={path} open={dialog === "move"} onOpenChange={closeDialog} />
       <DeleteDialog path={path} open={dialog === "delete"} onOpenChange={closeDialog} />
     </>
   );
