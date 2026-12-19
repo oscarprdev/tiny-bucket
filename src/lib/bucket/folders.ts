@@ -30,7 +30,7 @@ export function folderOptions(folders: string[], query: string, from: string): F
   const ranked = candidates
     .filter((folder) => folder !== "" && folder.toLowerCase().includes(needle))
     .map((path) => ({ path, rank: rank(path, needle) }))
-    .sort((a, b) => a.rank - b.rank);
+    .toSorted((a, b) => a.rank - b.rank);
   if (ranked.length > 0) return ranked.map(({ path }) => ({ path, isNew: false }));
 
   const canCreate = isSafePath(typed) && typed !== source && !(movingFolder && typed.startsWith(from));

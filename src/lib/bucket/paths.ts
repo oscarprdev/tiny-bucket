@@ -42,7 +42,7 @@ export function parentFolder(path: string): string {
 
 /** Last name in a file key or folder path: "a/b.png" -> "b.png", "a/b/" -> "b". */
 export function baseName(path: string): string {
-  return path.split("/").filter(Boolean).at(-1) ?? "";
+  return path.split("/").findLast(Boolean) ?? "";
 }
 
 /** Turns a folder path typed by the user into an API folder path: " /a/b " -> "a/b/". */
@@ -78,12 +78,21 @@ export function validateName(name: string): string | null {
   if (!trimmed) return "Enter a name.";
   if (trimmed.includes("/")) return "Names can't contain “/”.";
   if (trimmed === "." || trimmed === "..") return "Choose a different name.";
-  if (/[\u0000-\u001f\u007f]/.test(trimmed)) return "Names can't contain control characters.";
+  if (hasControlCharacters(trimmed)) return "Names can't contain control characters.";
   if (new TextEncoder().encode(trimmed).length > 255) return "That name is too long.";
   return null;
 }
 
 const MAX_KEY_BYTES = 1024;
+
+/** True when the text has an ASCII control character (U+0000–U+001F or U+007F). */
+function hasControlCharacters(text: string): boolean {
+  for (let index = 0; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
 
 /**
  * True for a well-formed file key or folder path ("" is the root). Rejects
@@ -93,7 +102,7 @@ const MAX_KEY_BYTES = 1024;
 export function isSafePath(path: string): boolean {
   if (path === "") return true;
   if (new TextEncoder().encode(path).length > MAX_KEY_BYTES) return false;
-  if (/[\u0000-\u001f\u007f]/.test(path)) return false;
+  if (hasControlCharacters(path)) return false;
   const segments = path.endsWith("/") ? path.slice(0, -1).split("/") : path.split("/");
   return segments.every((segment) => segment !== "" && segment !== "." && segment !== "..");
 }

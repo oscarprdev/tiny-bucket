@@ -50,14 +50,20 @@ function MoveForm({ path, onDone }: { path: string; onDone: () => void }) {
 
   useEffect(() => {
     let cancelled = false;
-    listFolders().then((result) => {
-      if (cancelled) return;
-      if (result.ok) setFolders(result.folders);
-      else {
-        setFolders([]);
-        setError(result.error);
-      }
-    });
+    const showError = (message: string) => {
+      setFolders([]);
+      setError(message);
+    };
+    listFolders().then(
+      (result) => {
+        if (cancelled) return;
+        if (result.ok) setFolders(result.folders);
+        else showError(result.error);
+      },
+      () => {
+        if (!cancelled) showError("Couldn't load your folders. You can still type a path.");
+      },
+    );
     return () => {
       cancelled = true;
     };
@@ -173,6 +179,9 @@ type OptionRowProps = {
 function OptionRow({ id, option, active, disabled, onHover, onChoose }: OptionRowProps) {
   const parents = folderSegments(option.path).slice(0, -1).join(" / ");
   return (
+    // Options aren't focusable on purpose: the input keeps focus and handles the
+    // keyboard, pointing at the highlighted option with aria-activedescendant.
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/interactive-supports-focus
     <div
       id={id}
       role="option"

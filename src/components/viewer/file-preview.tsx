@@ -28,6 +28,9 @@ export function FilePreview({ file }: { file: BucketFile }) {
     case "audio":
       return <audio key={src} src={src} controls preload="metadata" className="w-full max-w-md" />;
     case "pdf":
+      // Browsers refuse to render PDFs in a sandboxed frame. The file response
+      // sets its own CSP, and the PDF viewer can't run scripts on this origin.
+      // oxlint-disable-next-line react/iframe-missing-sandbox
       return <iframe key={src} src={src} title={file.name} className="size-full bg-background" />;
     case "text":
       return <TextPreview key={src} src={src} size={file.size} />;

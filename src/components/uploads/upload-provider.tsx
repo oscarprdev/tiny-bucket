@@ -117,7 +117,6 @@ export function UploadProvider({ children }: { children: ReactNode }) {
 
   /** Clears finished, failed and conflicting rows. Uploads in progress stay. */
   function dismiss() {
-    const inProgress = (item: UploadItem) => item.status === "queued" || item.status === "uploading";
     for (const item of items) if (!inProgress(item)) files.current.delete(item.id);
     setItems((current) => current.filter(inProgress));
   }
@@ -128,4 +127,8 @@ export function UploadProvider({ children }: { children: ReactNode }) {
       <UploadTray items={items} onReplace={replace} onRetry={retry} onDismiss={dismiss} />
     </UploadContext>
   );
+}
+
+function inProgress(item: UploadItem): boolean {
+  return item.status === "queued" || item.status === "uploading";
 }

@@ -45,7 +45,7 @@ export async function listFolders(): Promise<FoldersResult> {
     return { ok: false, error: describeError(error) };
   }
 
-  return { ok: true, folders: [...found].filter(isSafePath).sort((a, b) => a.localeCompare(b)) };
+  return { ok: true, folders: [...found].filter(isSafePath).toSorted((a, b) => a.localeCompare(b)) };
 }
 
 export async function createFolder(parent: string, name: string): Promise<ActionResult> {
