@@ -7,6 +7,8 @@ import { FolderGrid } from "@/components/browser/folder-grid";
 import { FolderHeader } from "@/components/browser/folder-header";
 import { FolderMessage } from "@/components/browser/folder-message";
 import { FolderSkeleton } from "@/components/browser/folder-skeleton";
+import { UploadButton } from "@/components/uploads/upload-button";
+import { UploadDropZone } from "@/components/uploads/upload-drop-zone";
 import { getBucket } from "@/lib/bucket/client";
 import { describeError } from "@/lib/bucket/errors";
 import { folderFromSegments, folderHref } from "@/lib/bucket/paths";
@@ -62,12 +64,14 @@ async function FolderView({ params }: Pick<PageProps<"/files/[[...path]]">, "par
 
   return (
     <div className="flex flex-col gap-10">
-      <FolderHeader folder={folder} summary={summary || null} />
+      <UploadDropZone folder={folder} />
+      <FolderHeader folder={folder} summary={summary || null} actions={<UploadButton folder={folder} />} />
       {folders.length === 0 && files.length === 0 ? (
         <FolderMessage
           icon={FolderOpenIcon}
           title="This folder is empty"
-          description="Files you upload here will show up in this space."
+          description="Drop files anywhere on this page, or choose them from your computer."
+          action={<UploadButton folder={folder} variant="secondary" label="Choose files" />}
         />
       ) : (
         <div className="flex flex-col gap-12">

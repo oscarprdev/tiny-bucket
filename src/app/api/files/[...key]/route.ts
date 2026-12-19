@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { BucketError, getBucket } from "@/lib/bucket/client";
 import { describeError } from "@/lib/bucket/errors";
+import type { UploadErrorBody } from "@/lib/upload";
 
 const passthroughHeaders = [
   "content-type",
@@ -45,5 +46,31 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[.
   } catch (error) {
     const status = error instanceof BucketError ? error.status : 500;
     return new Response(describeError(error), { status });
+  }
+}
+
+/**
+ * Uploads one file. The browser sends the raw file as the body and it is
+ * streamed to the proxy as it arrives, so large files never sit in memory.
+ * `?overwrite=1` replaces an existing file; otherwise a 409 is returned.
+ */
+export async function PUT(request: NextRequest, ctx: RouteContext<"/api/files/[...key]">) {
+  const { key } = await ctx.params;
+  if (!request.body) {
+    return Response.json({ error: "The file is empty.", code: "invalid_input" } satisfies UploadErrorBody, {
+      status: 400,
+    });
+  }
+
+  try {
+    const file = await getBucket().upload(key.join("/"), request.body, {
+      contentType: request.headers.get("content-type"),
+      contentLength: request.headers.get("content-length"),
+      overwrite: request.nextUrl.searchParams.get("overwrite") === "1",
+    });
+    return Response.json(file, { status: 201 });
+  } catch (error) {
+    const { status, code } = error instanceof BucketError ? error : { status: 500, code: "internal" };
+    return Response.json({ error: describeError(error), code } satisfies UploadErrorBody, { status });
   }
 }

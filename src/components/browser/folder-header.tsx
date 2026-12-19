@@ -7,9 +7,7 @@ import {
   BreadcrumbList,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
-import { folderHref, folderSegments } from "@/lib/bucket/paths";
-
-export const ROOT_NAME = "All files";
+import { ROOT_NAME, folderHref, folderName, folderSegments } from "@/lib/bucket/paths";
 
 type FolderHeaderProps = {
   folder: string;
@@ -21,7 +19,7 @@ type FolderHeaderProps = {
 /** The current folder's name as the page title, with the path to it above. */
 export function FolderHeader({ folder, summary, actions }: FolderHeaderProps) {
   const segments = folderSegments(folder);
-  const title = segments.at(-1) ?? ROOT_NAME;
+  const title = folderName(folder);
   const ancestors = [ROOT_NAME, ...segments.slice(0, -1)];
 
   return (

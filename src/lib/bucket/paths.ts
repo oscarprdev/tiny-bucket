@@ -3,6 +3,14 @@
  * "/" and the bucket root is the empty string, matching the proxy API.
  */
 
+/** Display name of the bucket root. */
+export const ROOT_NAME = "All files";
+
+/** Display name of a folder: "a/b/" -> "b", "" -> "All files". */
+export function folderName(folder: string): string {
+  return folderSegments(folder).at(-1) ?? ROOT_NAME;
+}
+
 /** URL-encodes each segment of a key or folder path, keeping the slashes. */
 export function encodePath(path: string): string {
   return path.split("/").map(encodeURIComponent).join("/");
