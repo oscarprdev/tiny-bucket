@@ -1,21 +1,26 @@
 import Image from "next/image";
 import { cn } from "@/lib/utils";
-import { fileUrl } from "@/lib/bucket/paths";
 import type { BucketFile } from "@/lib/bucket/types";
 import { extensionLabel, fileKind } from "@/lib/format";
 import { FileIcon } from "./file-icon";
 
+/** A file as shown in the grid. */
+export type GridFile = BucketFile & {
+  /** Signed, versioned URL for image thumbnails; null for other files. */
+  thumbnailUrl: string | null;
+};
+
 /** Formats the optimizer can't resize; they are shown as they are. */
 const unoptimizedTypes = new Set(["image/svg+xml", "image/gif", "image/x-icon", "image/vnd.microsoft.icon"]);
 
-export function FileThumbnail({ file, className }: { file: BucketFile; className?: string }) {
+export function FileThumbnail({ file, className }: { file: GridFile; className?: string }) {
   const kind = fileKind(file.contentType, file.name);
 
   return (
     <div className={cn("relative grid aspect-square place-items-center overflow-hidden rounded-2xl bg-muted", className)}>
-      {kind === "image" ? (
+      {file.thumbnailUrl ? (
         <Image
-          src={fileUrl(file.key, { version: file.etag.replaceAll('"', "") })}
+          src={file.thumbnailUrl}
           alt=""
           fill
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 220px"

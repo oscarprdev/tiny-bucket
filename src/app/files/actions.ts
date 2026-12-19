@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { isSignedIn } from "@/lib/auth/session";
 import { getBucket } from "@/lib/bucket/client";
 import { describeError } from "@/lib/bucket/errors";
 import { baseName, parentFolder, toFolderPath, validateName } from "@/lib/bucket/paths";
@@ -8,11 +9,13 @@ import { baseName, parentFolder, toFolderPath, validateName } from "@/lib/bucket
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
 /*
- * Server Actions are public endpoints: every argument is checked here even
- * though the UI only sends well-formed values. Paths ending in "/" are folders.
+ * Server Actions are public endpoints: each one checks the session and every
+ * argument, even though the UI only sends well-formed values. Paths ending in
+ * "/" are folders.
  */
 
 export async function createFolder(parent: string, name: string): Promise<ActionResult> {
+  if (!(await isSignedIn())) return signedOut;
   if (!isString(parent, name)) return invalidRequest;
   const nameError = validateName(name);
   if (nameError) return { ok: false, error: nameError };
@@ -21,6 +24,7 @@ export async function createFolder(parent: string, name: string): Promise<Action
 }
 
 export async function renameItem(path: string, name: string): Promise<ActionResult> {
+  if (!(await isSignedIn())) return signedOut;
   if (!isString(path, name) || !path) return invalidRequest;
   const nameError = validateName(name);
   if (nameError) return { ok: false, error: nameError };
@@ -32,6 +36,7 @@ export async function renameItem(path: string, name: string): Promise<ActionResu
 }
 
 export async function moveItem(path: string, destination: string): Promise<ActionResult> {
+  if (!(await isSignedIn())) return signedOut;
   if (!isString(path, destination) || !path) return invalidRequest;
 
   const isFolder = path.endsWith("/");
@@ -44,12 +49,14 @@ export async function moveItem(path: string, destination: string): Promise<Actio
 }
 
 export async function deleteItem(path: string): Promise<ActionResult> {
+  if (!(await isSignedIn())) return signedOut;
   if (!isString(path) || !path) return invalidRequest;
   const bucket = getBucket();
   return run(() => (path.endsWith("/") ? bucket.deleteFolder(path) : bucket.deleteFile(path)));
 }
 
 const invalidRequest: ActionResult = { ok: false, error: "That request isn't valid. Refresh and try again." };
+const signedOut: ActionResult = { ok: false, error: "You've been signed out. Refresh the page to sign in again." };
 
 function isString(...values: unknown[]): boolean {
   return values.every((value) => typeof value === "string");

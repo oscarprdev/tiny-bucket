@@ -60,10 +60,14 @@ export function joinPath(folder: string, name: string): string {
  * Same-origin URL that streams a file through this app, so private files can
  * be previewed without exposing the proxy API key.
  */
-export function fileUrl(key: string, options: { download?: boolean; version?: string } = {}): string {
+export function fileUrl(
+  key: string,
+  options: { download?: boolean; version?: string; token?: string } = {},
+): string {
   const params = new URLSearchParams();
   if (options.download) params.set("download", "1");
   if (options.version) params.set("v", options.version);
+  if (options.token) params.set("t", options.token);
   const query = params.size ? `?${params}` : "";
   return `/api/files/${encodePath(key)}${query}`;
 }

@@ -10,12 +10,14 @@ import { FolderSkeleton } from "@/components/browser/folder-skeleton";
 import { NewFolderButton } from "@/components/browser/new-folder-button";
 import { UploadButton } from "@/components/uploads/upload-button";
 import { UploadDropZone } from "@/components/uploads/upload-drop-zone";
+import type { GridFile } from "@/components/browser/file-thumbnail";
 import { requireSession } from "@/lib/auth/session";
+import { createFileToken } from "@/lib/auth/token";
 import { getBucket } from "@/lib/bucket/client";
 import { describeError } from "@/lib/bucket/errors";
-import { folderFromSegments, folderHref } from "@/lib/bucket/paths";
-import type { Listing } from "@/lib/bucket/types";
-import { formatBytes, pluralize } from "@/lib/format";
+import { fileUrl, folderFromSegments, folderHref } from "@/lib/bucket/paths";
+import type { BucketFile, Listing } from "@/lib/bucket/types";
+import { fileKind, formatBytes, pluralize } from "@/lib/format";
 
 /** Pages of 1,000 items fetched per folder before showing a notice. */
 const MAX_PAGES = 10;
@@ -88,7 +90,7 @@ async function FolderView({ params }: Pick<PageProps<"/files/[[...path]]">, "par
       ) : (
         <div className="flex flex-col gap-12">
           {folders.length > 0 && <FolderGrid folders={folders} />}
-          {files.length > 0 && <FileGrid files={files} />}
+          {files.length > 0 && <FileGrid files={files.map(withThumbnail)} />}
           {listing.nextCursor && (
             <p className="text-center text-sm text-muted-foreground">
               Showing the first {(MAX_PAGES * 1000).toLocaleString("en")} items in this folder.
@@ -98,6 +100,16 @@ async function FolderView({ params }: Pick<PageProps<"/files/[[...path]]">, "par
       )}
     </div>
   );
+}
+
+/** Adds a signed thumbnail URL to images so the image optimizer can fetch them. */
+function withThumbnail(file: BucketFile): GridFile {
+  if (fileKind(file.contentType, file.name) !== "image") return { ...file, thumbnailUrl: null };
+  const thumbnailUrl = fileUrl(file.key, {
+    version: file.etag.replaceAll('"', ""),
+    token: createFileToken(file.key),
+  });
+  return { ...file, thumbnailUrl };
 }
 
 /** Lists a folder, following cursors so most folders show in full. */

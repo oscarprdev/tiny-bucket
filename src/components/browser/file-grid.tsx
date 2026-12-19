@@ -5,10 +5,10 @@ import { FileViewer } from "@/components/viewer/file-viewer";
 import { fileUrl } from "@/lib/bucket/paths";
 import type { BucketFile } from "@/lib/bucket/types";
 import { formatBytes, formatDate } from "@/lib/format";
-import { FileThumbnail } from "./file-thumbnail";
+import { FileThumbnail, type GridFile } from "./file-thumbnail";
 import { ItemActions } from "./item-actions";
 
-export function FileGrid({ files }: { files: BucketFile[] }) {
+export function FileGrid({ files }: { files: GridFile[] }) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   return (

@@ -1,4 +1,6 @@
 import type { NextRequest } from "next/server";
+import { isSignedIn } from "@/lib/auth/session";
+import { verifyFileToken } from "@/lib/auth/token";
 import { BucketError, getBucket } from "@/lib/bucket/client";
 import { describeError } from "@/lib/bucket/errors";
 import type { UploadErrorBody } from "@/lib/upload";
@@ -19,10 +21,17 @@ const passthroughHeaders = [
  */
 export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[...key]">) {
   const { key } = await ctx.params;
+  const path = key.join("/");
   const search = request.nextUrl.searchParams;
 
+  // The image optimizer fetches thumbnails without cookies, so a signed
+  // per-file token (?t=) is accepted as well as the session.
+  if (!verifyFileToken(path, search.get("t")) && !(await isSignedIn())) {
+    return new Response("Sign in to view this file.", { status: 401 });
+  }
+
   try {
-    const upstream = await getBucket().download(key.join("/"), {
+    const upstream = await getBucket().download(path, {
       range: request.headers.get("range"),
       ifNoneMatch: request.headers.get("if-none-match"),
       download: search.get("download") === "1",
@@ -55,6 +64,12 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[.
  * `?overwrite=1` replaces an existing file; otherwise a 409 is returned.
  */
 export async function PUT(request: NextRequest, ctx: RouteContext<"/api/files/[...key]">) {
+  if (!(await isSignedIn())) {
+    return Response.json(
+      { error: "You've been signed out. Refresh the page to sign in again.", code: "unauthorized" } satisfies UploadErrorBody,
+      { status: 401 },
+    );
+  }
   const { key } = await ctx.params;
   if (!request.body) {
     return Response.json({ error: "The file is empty.", code: "invalid_input" } satisfies UploadErrorBody, {
