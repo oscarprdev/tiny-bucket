@@ -1,0 +1,99 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { Alert02Icon, FolderOpenIcon } from "@hugeicons/core-free-icons";
+import { buttonVariants } from "@/components/ui/button";
+import { FileGrid } from "@/components/browser/file-grid";
+import { FolderGrid } from "@/components/browser/folder-grid";
+import { FolderHeader } from "@/components/browser/folder-header";
+import { FolderMessage } from "@/components/browser/folder-message";
+import { FolderSkeleton } from "@/components/browser/folder-skeleton";
+import { getBucket } from "@/lib/bucket/client";
+import { describeError } from "@/lib/bucket/errors";
+import { folderFromSegments, folderHref } from "@/lib/bucket/paths";
+import type { Listing } from "@/lib/bucket/types";
+import { formatBytes, pluralize } from "@/lib/format";
+
+/** Pages of 1,000 items fetched per folder before showing a notice. */
+const MAX_PAGES = 10;
+
+export default function FolderPage({ params }: PageProps<"/files/[[...path]]">) {
+  return (
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 py-10 sm:px-10 sm:py-16">
+      <Suspense fallback={<FolderSkeleton />}>
+        <FolderView params={params} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function FolderView({ params }: Pick<PageProps<"/files/[[...path]]">, "params">) {
+  const { path } = await params;
+  const folder = folderFromSegments(path);
+
+  let listing: Listing;
+  try {
+    listing = await listFolder(folder);
+  } catch (error) {
+    return (
+      <div className="flex flex-col gap-10">
+        <FolderHeader folder={folder} />
+        <FolderMessage
+          icon={Alert02Icon}
+          title="Can't open this folder"
+          description={describeError(error)}
+          action={
+            <Link href={folderHref(folder)} prefetch={false} className={buttonVariants({ variant: "secondary" })}>
+              Try again
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
+
+  const { folders, files } = listing;
+  const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
+  const summary = [
+    folders.length > 0 && pluralize(folders.length, "folder"),
+    files.length > 0 && `${pluralize(files.length, "file")} · ${formatBytes(totalBytes)}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  return (
+    <div className="flex flex-col gap-10">
+      <FolderHeader folder={folder} summary={summary || null} />
+      {folders.length === 0 && files.length === 0 ? (
+        <FolderMessage
+          icon={FolderOpenIcon}
+          title="This folder is empty"
+          description="Files you upload here will show up in this space."
+        />
+      ) : (
+        <div className="flex flex-col gap-12">
+          {folders.length > 0 && <FolderGrid folders={folders} />}
+          {files.length > 0 && <FileGrid files={files} />}
+          {listing.nextCursor && (
+            <p className="text-center text-sm text-muted-foreground">
+              Showing the first {(MAX_PAGES * 1000).toLocaleString("en")} items in this folder.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Lists a folder, following cursors so most folders show in full. */
+async function listFolder(folder: string): Promise<Listing> {
+  const bucket = getBucket();
+  const listing = await bucket.list(folder);
+  let cursor = listing.nextCursor;
+  for (let page = 1; cursor && page < MAX_PAGES; page += 1) {
+    const next = await bucket.list(folder, { cursor });
+    listing.folders.push(...next.folders);
+    listing.files.push(...next.files);
+    cursor = next.nextCursor;
+  }
+  return { ...listing, nextCursor: cursor };
+}

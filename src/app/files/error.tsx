@@ -1,0 +1,22 @@
+"use client";
+
+import { Alert02Icon } from "@hugeicons/core-free-icons";
+import { Button } from "@/components/ui/button";
+import { FolderMessage } from "@/components/browser/folder-message";
+
+export default function FilesError({ retry }: { error: unknown; retry: () => void }) {
+  return (
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 py-10 sm:px-10 sm:py-16">
+      <FolderMessage
+        icon={Alert02Icon}
+        title="Something went wrong"
+        description="This page couldn't load. Try again in a moment."
+        action={
+          <Button variant="secondary" onClick={() => retry()}>
+            Try again
+          </Button>
+        }
+      />
+    </main>
+  );
+}
