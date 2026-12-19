@@ -40,6 +40,17 @@ export function parentFolder(path: string): string {
   return index === -1 ? "" : trimmed.slice(0, index + 1);
 }
 
+/** Last name in a file key or folder path: "a/b.png" -> "b.png", "a/b/" -> "b". */
+export function baseName(path: string): string {
+  return path.split("/").filter(Boolean).at(-1) ?? "";
+}
+
+/** Turns a folder path typed by the user into an API folder path: " /a/b " -> "a/b/". */
+export function toFolderPath(input: string): string {
+  const trimmed = input.trim().replace(/^\/+|\/+$/g, "");
+  return trimmed ? `${trimmed}/` : "";
+}
+
 /** Joins a folder path and a name: ("a/", "b.png") -> "a/b.png". */
 export function joinPath(folder: string, name: string): string {
   return `${folder}${name}`;

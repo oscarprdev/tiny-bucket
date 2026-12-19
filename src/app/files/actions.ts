@@ -1,0 +1,66 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { getBucket } from "@/lib/bucket/client";
+import { describeError } from "@/lib/bucket/errors";
+import { baseName, parentFolder, toFolderPath, validateName } from "@/lib/bucket/paths";
+
+export type ActionResult = { ok: true } | { ok: false; error: string };
+
+/*
+ * Server Actions are public endpoints: every argument is checked here even
+ * though the UI only sends well-formed values. Paths ending in "/" are folders.
+ */
+
+export async function createFolder(parent: string, name: string): Promise<ActionResult> {
+  if (!isString(parent, name)) return invalidRequest;
+  const nameError = validateName(name);
+  if (nameError) return { ok: false, error: nameError };
+
+  return run(() => getBucket().createFolder(`${toFolderPath(parent)}${name.trim()}/`));
+}
+
+export async function renameItem(path: string, name: string): Promise<ActionResult> {
+  if (!isString(path, name) || !path) return invalidRequest;
+  const nameError = validateName(name);
+  if (nameError) return { ok: false, error: nameError };
+
+  const isFolder = path.endsWith("/");
+  const to = `${parentFolder(path)}${name.trim()}${isFolder ? "/" : ""}`;
+  if (to === path) return { ok: true };
+  return run(() => getBucket().move({ from: path, to }));
+}
+
+export async function moveItem(path: string, destination: string): Promise<ActionResult> {
+  if (!isString(path, destination) || !path) return invalidRequest;
+
+  const isFolder = path.endsWith("/");
+  const folder = toFolderPath(destination);
+  if (folder === parentFolder(path)) return { ok: false, error: "It's already in that folder." };
+  if (isFolder && folder.startsWith(path)) return { ok: false, error: "A folder can't be moved inside itself." };
+
+  const to = `${folder}${baseName(path)}${isFolder ? "/" : ""}`;
+  return run(() => getBucket().move({ from: path, to }));
+}
+
+export async function deleteItem(path: string): Promise<ActionResult> {
+  if (!isString(path) || !path) return invalidRequest;
+  const bucket = getBucket();
+  return run(() => (path.endsWith("/") ? bucket.deleteFolder(path) : bucket.deleteFile(path)));
+}
+
+const invalidRequest: ActionResult = { ok: false, error: "That request isn't valid. Refresh and try again." };
+
+function isString(...values: unknown[]): boolean {
+  return values.every((value) => typeof value === "string");
+}
+
+async function run(task: () => Promise<unknown>): Promise<ActionResult> {
+  try {
+    await task();
+  } catch (error) {
+    return { ok: false, error: describeError(error) };
+  }
+  refresh();
+  return { ok: true };
+}

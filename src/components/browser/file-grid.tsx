@@ -2,6 +2,7 @@ import { fileUrl } from "@/lib/bucket/paths";
 import type { BucketFile } from "@/lib/bucket/types";
 import { formatBytes, formatDate } from "@/lib/format";
 import { FileThumbnail } from "./file-thumbnail";
+import { ItemActions } from "./item-actions";
 
 export function FileGrid({ files }: { files: BucketFile[] }) {
   return (
@@ -9,15 +10,17 @@ export function FileGrid({ files }: { files: BucketFile[] }) {
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-4 gap-y-7">
         {files.map((file) => (
           <li key={file.key}>
-            <a
-              href={fileUrl(file.key)}
-              target="_blank"
-              rel="noreferrer"
-              className="group flex flex-col gap-2.5 rounded-2xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-            >
-              <FileThumbnail file={file} className="transition-opacity group-hover:opacity-90" />
-              <FileCaption file={file} />
-            </a>
+            <ItemActions item={{ type: "file", file }} triggerClassName="top-2 right-2">
+              <a
+                href={fileUrl(file.key)}
+                target="_blank"
+                rel="noreferrer"
+                className="group flex flex-col gap-2.5 rounded-2xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              >
+                <FileThumbnail file={file} className="transition-opacity group-hover:opacity-90" />
+                <FileCaption file={file} />
+              </a>
+            </ItemActions>
           </li>
         ))}
       </ul>
