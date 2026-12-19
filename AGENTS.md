@@ -22,10 +22,13 @@ Next.js UI for a Cloudflare R2 bucket. All bucket access goes through the my-r2-
 
 ## Rules
 
-- Never start the dev server or test features yourself. Verify with `pnpm typecheck`, `pnpm lint` and `pnpm build`. The user tests features manually.
+- Never start the dev server or test features yourself. Verify with `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build`. The user tests features manually, and the end-to-end tests (`pnpm test:e2e`) run on GitHub Actions.
+- Lint is oxlint (`.oxlintrc.json`) and formatting is oxfmt (`.oxfmtrc.json`). Turn a rule off only with a reason next to it.
+- Unit tests are Vitest, next to the code as `*.test.ts`. Add or update them when you change the main features: paths, the move folder search, auth tokens, the rate limit, the bucket client, the file route and the file actions.
+- Git hooks (lefthook) block commits unless formatting, lint and unit tests pass. Never skip them with `--no-verify`.
 - The proxy API key is server-only. Bucket calls happen in Server Components, Server Actions or route handlers, never in client code.
 - Server Actions are public endpoints: check the session (`isSignedIn` from `src/lib/auth/session.ts`), validate every argument, and return `ActionResult` instead of throwing.
 - Every page, Server Action and route handler that touches the bucket checks the session itself. `src/proxy.ts` is only an early redirect and skips `/api` so uploads aren't buffered.
-- UI: shadcn/ui on Base UI (`src/components/ui`), Hugeicons, Tailwind defaults. Separate with spacing and fills, not borders. Keep buttons few and wording short and plain.
+- UI: shadcn/ui on Base UI (`src/components/ui`), Hugeicons, Tailwind defaults. Separate with spacing and fills, not borders. Keep buttons few and wording short and plain. The `tiny-bucket-ui` skill has the palette, components and wording rules.
 - Abstract swappable implementations with the Strategy pattern: common interface, one class per provider, constructor injection.
 - Commit by work unit with Conventional Commit messages.

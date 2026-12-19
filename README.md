@@ -79,11 +79,18 @@ src/lib/bucket/           server-only proxy client, error messages, shared path 
 
 ## Scripts
 
-| Command          | What it does                            |
-| ---------------- | --------------------------------------- |
-| `pnpm dev`       | Start the dev server                    |
-| `pnpm build`     | Production build (also type checks)     |
-| `pnpm typecheck` | Generate route types and run TypeScript |
-| `pnpm lint`      | ESLint                                  |
+| Command          | What it does                                                 |
+| ---------------- | ------------------------------------------------------------ |
+| `pnpm dev`       | Start the dev server                                         |
+| `pnpm build`     | Production build (also type checks)                          |
+| `pnpm typecheck` | Generate route types and run TypeScript 7                    |
+| `pnpm lint`      | oxlint, including type-aware rules. Warnings fail it         |
+| `pnpm format`    | Format with oxfmt (`format:check` only checks)               |
+| `pnpm test`      | Unit tests with Vitest (`test:watch` to re-run on save)      |
+| `pnpm test:e2e`  | Playwright tests on a production build, against a fake proxy |
 
-TypeScript 7 runs `tsc`. TypeScript 6 is installed alongside it as `typescript` because typescript-eslint still needs its API, as the Next.js docs recommend.
+## Checks
+
+- **Before each commit:** lefthook checks the formatting of staged files, runs oxlint and runs the unit tests. commitlint requires a [Conventional Commit](https://www.conventionalcommits.org) message. The hooks install with `pnpm install`.
+- **On GitHub:** [CI](.github/workflows/ci.yml) runs format, lint, types, unit tests and the build, plus the end-to-end tests, on every push to `main` and every pull request.
+- **End-to-end tests** need no R2 account: `e2e/fake-proxy.ts` is an in-memory copy of the my-r2-bucket API. To run them locally once, install Chromium with `pnpm exec playwright install chromium`.
