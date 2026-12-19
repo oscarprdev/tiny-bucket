@@ -1,6 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 
 import { SESSION_COOKIE, createSessionToken, verifySessionToken } from "./token";
 
@@ -11,7 +12,11 @@ import { SESSION_COOKIE, createSessionToken, verifySessionToken } from "./token"
  */
 
 export async function isSignedIn(): Promise<boolean> {
-  return verifySessionToken((await cookies()).get(SESSION_COOKIE)?.value);
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  // Checking the expiry reads the clock. With per-link prefetching, cookies are
+  // available while prefetching too, so wait for the real request first.
+  await connection();
+  return verifySessionToken(token);
 }
 
 /** Sends signed-out visitors to the login page. */
