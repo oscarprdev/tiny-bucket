@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "prepare": "[ -n \"$CI\" ] || lefthook install",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "format": "oxfmt",

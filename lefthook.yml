@@ -1,0 +1,20 @@
+# Git hooks, installed by `pnpm install` (the "prepare" script).
+# Every commit must be formatted, lint-clean and pass the unit tests.
+# End-to-end tests run on GitHub Actions only.
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: format
+      glob: "*.{js,mjs,cjs,ts,mts,tsx,json,jsonc,md,css,yml,yaml}"
+      run: pnpm exec oxfmt --check --no-error-on-unmatched-pattern {staged_files}
+      fail_text: "Run `pnpm format` and stage the result."
+    - name: lint
+      run: pnpm lint
+    - name: unit tests
+      run: pnpm test
+
+commit-msg:
+  jobs:
+    - name: conventional commit message
+      run: pnpm exec commitlint --edit {1}
