@@ -6,10 +6,13 @@ import { createHmac, timingSafeEqual } from "node:crypto";
  */
 
 export const SESSION_COOKIE = "tb_session";
-export const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
+/** Sessions can't be revoked one by one, so they are kept fairly short. */
+export const SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MIN_SECRET_LENGTH = 32;
+/** Short passwords are refused so the login can't be guessed quickly. */
+export const MIN_PASSWORD_LENGTH = 12;
 
 /**
  * The signing key mixes SESSION_SECRET with APP_PASSWORD, so changing either
@@ -18,7 +21,9 @@ const MIN_SECRET_LENGTH = 32;
 function signingKey(): Buffer | null {
   const password = process.env.APP_PASSWORD;
   const secret = process.env.SESSION_SECRET;
-  if (!password || !secret || secret.length < MIN_SECRET_LENGTH) return null;
+  if (!password || password.length < MIN_PASSWORD_LENGTH || !secret || secret.length < MIN_SECRET_LENGTH) {
+    return null;
+  }
   return createHmac("sha256", secret).update(password).digest();
 }
 
