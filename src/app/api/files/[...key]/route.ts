@@ -71,14 +71,11 @@ export async function PUT(request: NextRequest, ctx: RouteContext<"/api/files/[.
     );
   }
   const { key } = await ctx.params;
-  if (!request.body) {
-    return Response.json({ error: "The file is empty.", code: "invalid_input" } satisfies UploadErrorBody, {
-      status: 400,
-    });
-  }
+  // A 0-byte file arrives without a body. It's still a valid upload.
+  const body = request.body ?? new ReadableStream<Uint8Array>({ start: (controller) => controller.close() });
 
   try {
-    const file = await getBucket().upload(key.join("/"), request.body, {
+    const file = await getBucket().upload(key.join("/"), body, {
       contentType: request.headers.get("content-type"),
       contentLength: request.headers.get("content-length"),
       overwrite: request.nextUrl.searchParams.get("overwrite") === "1",
