@@ -1,36 +1,71 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Tiny Bucket
 
-## Getting Started
+A calm web UI to upload, organize and view the files in your Cloudflare R2 bucket, so you don't have to use the R2 dashboard. It talks to your bucket through [my-r2-bucket](https://github.com/oscarprdev/my-r2-bucket), a small Go proxy, and never sees your R2 credentials.
 
-First, run the development server:
+- Browse folders with the path in the URL (`/files/photos/2026`)
+- Upload by dropping files anywhere on the page or with the Upload button, with progress, Replace on name clashes and Retry on failures
+- Create folders, rename, move and delete files and folders
+- Preview images, video, audio, PDFs and text files, and step through a folder with the arrow keys
+- Download files and copy their public link when the proxy allows public access
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Built with Next.js 16 (App Router, Cache Components, React Compiler), Tailwind CSS v4 and shadcn/ui on Base UI.
+
+## Setup
+
+1. Run the proxy (see its README). Add a key for this UI to its `API_KEYS`.
+2. Configure this app:
+
+   ```sh
+   cp .env.example .env.local
+   # R2_PROXY_URL      where the proxy listens, e.g. http://localhost:8080
+   # R2_PROXY_API_KEY  the key you added to the proxy's API_KEYS
+   ```
+
+3. Install and start:
+
+   ```sh
+   pnpm install
+   pnpm dev
+   ```
+
+   Open http://localhost:3000.
+
+## Security
+
+Tiny Bucket has no login of its own. Anyone who can open it can read, change and delete everything in the bucket. Run it on your machine, or put it behind an access layer such as Cloudflare Access before exposing it.
+
+The API key stays on the server: the browser only talks to this app, which calls the proxy. Files are streamed through `/api/files/...` with `Content-Security-Policy: sandbox` so uploaded HTML or SVG can't run scripts.
+
+## How it works
+
+```
+Browser ──> Next.js (this app) ──> my-r2-bucket proxy ──> R2
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Operation | Where |
+| --- | --- |
+| List a folder | Server Component in `src/app/files/[[...path]]/page.tsx` |
+| Upload | `PUT /api/files/[...key]`, streamed to the proxy as it arrives |
+| View and download | `GET /api/files/[...key]`, passes Range and ETag through |
+| Create folder, rename, move, delete | Server Actions in `src/app/files/actions.ts` |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```
+src/app/files/            folder page, layout (upload queue), Server Actions
+src/app/api/files/        file streaming and upload route handler
+src/components/browser/   header, folder and file grids, item menus, dialogs
+src/components/uploads/   upload queue, drop zone, progress tray
+src/components/viewer/    file viewer and previews
+src/components/ui/        shadcn/ui components (Base UI)
+src/lib/bucket/           server-only proxy client, error messages, shared path helpers
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Scripts
 
-## Learn More
+| Command | What it does |
+| --- | --- |
+| `pnpm dev` | Start the dev server |
+| `pnpm build` | Production build (also type checks) |
+| `pnpm typecheck` | Generate route types and run TypeScript |
+| `pnpm lint` | ESLint |
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+TypeScript 7 runs `tsc`. TypeScript 6 is installed alongside it as `typescript` because typescript-eslint still needs its API, as the Next.js docs recommend.

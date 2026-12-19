@@ -15,3 +15,16 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+# tiny-bucket
+
+Next.js UI for a Cloudflare R2 bucket. All bucket access goes through the my-r2-bucket Go proxy (https://github.com/oscarprdev/my-r2-bucket) via `src/lib/bucket/client.ts`.
+
+## Rules
+
+- Never start the dev server or test features yourself. Verify with `pnpm typecheck`, `pnpm lint` and `pnpm build`. The user tests features manually.
+- The proxy API key is server-only. Bucket calls happen in Server Components, Server Actions or route handlers, never in client code.
+- Server Actions are public endpoints: validate every argument and return `ActionResult` instead of throwing.
+- UI: shadcn/ui on Base UI (`src/components/ui`), Hugeicons, Tailwind defaults. Separate with spacing and fills, not borders. Keep buttons few and wording short and plain.
+- Abstract swappable implementations with the Strategy pattern: common interface, one class per provider, constructor injection.
+- Commit by work unit with Conventional Commit messages.
