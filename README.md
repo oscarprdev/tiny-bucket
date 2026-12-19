@@ -19,6 +19,8 @@ Built with Next.js 16 (App Router, Cache Components, React Compiler), Tailwind C
    cp .env.example .env.local
    # R2_PROXY_URL      where the proxy listens, e.g. http://localhost:8080
    # R2_PROXY_API_KEY  the key you added to the proxy's API_KEYS
+   # APP_PASSWORD      the password you sign in with
+   # SESSION_SECRET    32+ random characters: openssl rand -base64 32
    ```
 
 3. Install and start:
@@ -32,7 +34,12 @@ Built with Next.js 16 (App Router, Cache Components, React Compiler), Tailwind C
 
 ## Security
 
-Tiny Bucket has no login of its own. Anyone who can open it can read, change and delete everything in the bucket. Run it on your machine, or put it behind an access layer such as Cloudflare Access before exposing it.
+Tiny Bucket is for one person: a single password (`APP_PASSWORD`) unlocks everything. Signing in sets a 30-day HttpOnly cookie signed with `SESSION_SECRET`. Changing either variable signs out every browser.
+
+- `src/proxy.ts` sends signed-out visitors to `/login` and keeps the image optimizer behind the login.
+- The folder page, every Server Action and the `/api/files` route handlers check the session again. Proxy skips `/api` on purpose, because it would buffer upload bodies.
+- Image thumbnails use a per-file signed token that expires within two days, because the image optimizer fetches files without cookies.
+- Failed sign-ins wait a moment before answering. There is no lockout, so use a long password, and serve the app over HTTPS when it isn't on localhost.
 
 The API key stays on the server: the browser only talks to this app, which calls the proxy. Files are streamed through `/api/files/...` with `Content-Security-Policy: sandbox` so uploaded HTML or SVG can't run scripts.
 
@@ -48,14 +55,18 @@ Browser ──> Next.js (this app) ──> my-r2-bucket proxy ──> R2
 | Upload | `PUT /api/files/[...key]`, streamed to the proxy as it arrives |
 | View and download | `GET /api/files/[...key]`, passes Range and ETag through |
 | Create folder, rename, move, delete | Server Actions in `src/app/files/actions.ts` |
+| Sign in and out | `src/app/login/`, sessions in `src/lib/auth/`, early redirect in `src/proxy.ts` |
 
 ```
-src/app/files/            folder page, layout (upload queue), Server Actions
+src/proxy.ts              redirects signed-out visitors to /login
+src/app/login/            login page and sign in/out actions
+src/app/files/            folder page, layout (top bar, upload queue), Server Actions
 src/app/api/files/        file streaming and upload route handler
 src/components/browser/   header, folder and file grids, item menus, dialogs
 src/components/uploads/   upload queue, drop zone, progress tray
 src/components/viewer/    file viewer and previews
 src/components/ui/        shadcn/ui components (Base UI)
+src/lib/auth/             signed session and thumbnail tokens, session checks
 src/lib/bucket/           server-only proxy client, error messages, shared path helpers
 ```
 

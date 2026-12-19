@@ -24,7 +24,8 @@ Next.js UI for a Cloudflare R2 bucket. All bucket access goes through the my-r2-
 
 - Never start the dev server or test features yourself. Verify with `pnpm typecheck`, `pnpm lint` and `pnpm build`. The user tests features manually.
 - The proxy API key is server-only. Bucket calls happen in Server Components, Server Actions or route handlers, never in client code.
-- Server Actions are public endpoints: validate every argument and return `ActionResult` instead of throwing.
+- Server Actions are public endpoints: check the session (`isSignedIn` from `src/lib/auth/session.ts`), validate every argument, and return `ActionResult` instead of throwing.
+- Every page, Server Action and route handler that touches the bucket checks the session itself. `src/proxy.ts` is only an early redirect and skips `/api` so uploads aren't buffered.
 - UI: shadcn/ui on Base UI (`src/components/ui`), Hugeicons, Tailwind defaults. Separate with spacing and fills, not borders. Keep buttons few and wording short and plain.
 - Abstract swappable implementations with the Strategy pattern: common interface, one class per provider, constructor injection.
 - Commit by work unit with Conventional Commit messages.
