@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { Alert02Icon, FolderOpenIcon } from "@hugeicons/core-free-icons";
 import { buttonVariants } from "@/components/ui/button";
 import { FileGrid } from "@/components/browser/file-grid";
@@ -15,7 +16,7 @@ import { requireSession } from "@/lib/auth/session";
 import { createFileToken } from "@/lib/auth/token";
 import { getBucket } from "@/lib/bucket/client";
 import { describeError } from "@/lib/bucket/errors";
-import { fileUrl, folderFromSegments, folderHref } from "@/lib/bucket/paths";
+import { fileUrl, folderFromSegments, folderHref, isSafePath } from "@/lib/bucket/paths";
 import type { BucketFile, Listing } from "@/lib/bucket/types";
 import { fileKind, formatBytes, pluralize } from "@/lib/format";
 
@@ -36,6 +37,7 @@ async function FolderView({ params }: Pick<PageProps<"/files/[[...path]]">, "par
   await requireSession();
   const { path } = await params;
   const folder = folderFromSegments(path);
+  if (!isSafePath(folder)) notFound();
 
   let listing: Listing;
   try {

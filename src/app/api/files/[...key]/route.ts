@@ -3,6 +3,7 @@ import { isSignedIn } from "@/lib/auth/session";
 import { verifyFileToken } from "@/lib/auth/token";
 import { BucketError, getBucket } from "@/lib/bucket/client";
 import { describeError } from "@/lib/bucket/errors";
+import { baseName, isSafePath } from "@/lib/bucket/paths";
 import type { UploadErrorBody } from "@/lib/upload";
 
 const passthroughHeaders = [
@@ -16,6 +17,13 @@ const passthroughHeaders = [
 ];
 
 /**
+ * Types a browser could run as a page on this origin. They are always sent as
+ * downloads when opened directly; <img> previews still work because browsers
+ * ignore Content-Disposition for images.
+ */
+const activeContentType = /^(text\/html|application\/xhtml\+xml|image\/svg\+xml|text\/xml|application\/xml|[a-z]+\/(x-)?javascript)\b/i;
+
+/**
  * Streams a file from the bucket for previews and downloads. Range and
  * If-None-Match are forwarded so video seeking and revalidation work.
  */
@@ -23,6 +31,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[.
   const { key } = await ctx.params;
   const path = key.join("/");
   const search = request.nextUrl.searchParams;
+  if (!isSafePath(path)) return new Response("Not found.", { status: 404 });
 
   // The image optimizer fetches thumbnails without cookies, so a signed
   // per-file token (?t=) is accepted as well as the session.
@@ -42,13 +51,24 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[.
       const value = upstream.headers.get(name);
       if (value) headers.set(name, value);
     }
+    const contentType = headers.get("content-type") ?? "";
+
     // Versioned URLs (?v=<etag>) never change, so the browser can keep them.
-    headers.set("Cache-Control", search.has("v") ? "private, max-age=31536000, immutable" : "private, no-cache");
+    // Token requests come from the image optimizer, which turns this into a
+    // public max-age; keep that short so a cached thumbnail can't outlive its token.
+    let cacheControl = search.has("v") ? "private, max-age=31536000, immutable" : "private, no-cache";
+    if (search.has("t")) cacheControl = "private, max-age=86400";
+    headers.set("Cache-Control", cacheControl);
     headers.set("X-Content-Type-Options", "nosniff");
-    // Uploaded HTML or SVG must not run scripts on this origin. Browsers refuse
-    // to render PDFs in a sandbox, and PDFs can't script the page anyway.
-    if (!headers.get("content-type")?.startsWith("application/pdf")) {
-      headers.set("Content-Security-Policy", "sandbox");
+    headers.set("Referrer-Policy", "no-referrer");
+    headers.set("X-Robots-Tag", "noindex, nofollow");
+    // Files never run scripts on this origin, and only this app may frame them
+    // (the viewer frames PDFs). Browsers refuse to render PDFs in a sandbox, and
+    // the PDF viewer is isolated from the page anyway.
+    const isPdf = contentType.split(";")[0].trim().toLowerCase() === "application/pdf";
+    headers.set("Content-Security-Policy", isPdf ? "frame-ancestors 'self'" : "sandbox; frame-ancestors 'self'");
+    if (activeContentType.test(contentType)) {
+      headers.set("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(baseName(path))}`);
     }
 
     return new Response(upstream.body, { status: upstream.status, headers });
@@ -65,24 +85,29 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[.
  */
 export async function PUT(request: NextRequest, ctx: RouteContext<"/api/files/[...key]">) {
   if (!(await isSignedIn())) {
-    return Response.json(
-      { error: "You've been signed out. Refresh the page to sign in again.", code: "unauthorized" } satisfies UploadErrorBody,
-      { status: 401 },
-    );
+    return uploadError(401, "unauthorized", "You've been signed out. Refresh the page to sign in again.");
   }
   const { key } = await ctx.params;
+  const path = key.join("/");
+  if (!isSafePath(path)) return uploadError(400, "invalid_input", "That file name isn't allowed.");
+
   // A 0-byte file arrives without a body. It's still a valid upload.
   const body = request.body ?? new ReadableStream<Uint8Array>({ start: (controller) => controller.close() });
+  const contentLength = request.headers.get("content-length");
 
   try {
-    const file = await getBucket().upload(key.join("/"), body, {
-      contentType: request.headers.get("content-type"),
-      contentLength: request.headers.get("content-length"),
+    const file = await getBucket().upload(path, body, {
+      contentType: request.headers.get("content-type")?.slice(0, 255),
+      contentLength: contentLength && /^\d+$/.test(contentLength) ? contentLength : null,
       overwrite: request.nextUrl.searchParams.get("overwrite") === "1",
     });
     return Response.json(file, { status: 201 });
   } catch (error) {
     const { status, code } = error instanceof BucketError ? error : { status: 500, code: "internal" };
-    return Response.json({ error: describeError(error), code } satisfies UploadErrorBody, { status });
+    return uploadError(status, code, describeError(error));
   }
+}
+
+function uploadError(status: number, code: string, error: string) {
+  return Response.json({ error, code } satisfies UploadErrorBody, { status });
 }

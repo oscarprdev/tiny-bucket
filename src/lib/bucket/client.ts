@@ -162,7 +162,9 @@ export class BucketClient {
 
     let response: Response;
     try {
-      response = await this.#fetch(`${this.#baseUrl}${path}`, { ...init, headers });
+      // Never follow redirects: the API key must only go to the configured proxy
+      // URL, and a cleaned-up path must not silently point at another key.
+      response = await this.#fetch(`${this.#baseUrl}${path}`, { ...init, headers, redirect: "manual" });
     } catch (cause) {
       throw new BucketError(`Can't reach the bucket proxy at ${this.#baseUrl}`, 503, "unavailable", { cause });
     }

@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { isSignedIn } from "@/lib/auth/session";
 import { getBucket } from "@/lib/bucket/client";
 import { describeError } from "@/lib/bucket/errors";
-import { baseName, parentFolder, toFolderPath, validateName } from "@/lib/bucket/paths";
+import { baseName, isSafePath, parentFolder, toFolderPath, validateName } from "@/lib/bucket/paths";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -20,7 +20,9 @@ export async function createFolder(parent: string, name: string): Promise<Action
   const nameError = validateName(name);
   if (nameError) return { ok: false, error: nameError };
 
-  return run(() => getBucket().createFolder(`${toFolderPath(parent)}${name.trim()}/`));
+  const folder = `${toFolderPath(parent)}${name.trim()}/`;
+  if (!isSafePath(folder)) return invalidRequest;
+  return run(() => getBucket().createFolder(folder));
 }
 
 export async function renameItem(path: string, name: string): Promise<ActionResult> {
@@ -31,6 +33,7 @@ export async function renameItem(path: string, name: string): Promise<ActionResu
 
   const isFolder = path.endsWith("/");
   const to = `${parentFolder(path)}${name.trim()}${isFolder ? "/" : ""}`;
+  if (!isSafePath(path) || !isSafePath(to)) return invalidRequest;
   if (to === path) return { ok: true };
   return run(() => getBucket().move({ from: path, to }));
 }
@@ -41,6 +44,9 @@ export async function moveItem(path: string, destination: string): Promise<Actio
 
   const isFolder = path.endsWith("/");
   const folder = toFolderPath(destination);
+  if (!isSafePath(path) || !isSafePath(folder)) {
+    return { ok: false, error: "That folder path isn't valid. Use names separated by “/”." };
+  }
   if (folder === parentFolder(path)) return { ok: false, error: "It's already in that folder." };
   if (isFolder && folder.startsWith(path)) return { ok: false, error: "A folder can't be moved inside itself." };
 
@@ -50,7 +56,7 @@ export async function moveItem(path: string, destination: string): Promise<Actio
 
 export async function deleteItem(path: string): Promise<ActionResult> {
   if (!(await isSignedIn())) return signedOut;
-  if (!isString(path) || !path) return invalidRequest;
+  if (!isString(path) || !path || !isSafePath(path)) return invalidRequest;
   const bucket = getBucket();
   return run(() => (path.endsWith("/") ? bucket.deleteFolder(path) : bucket.deleteFile(path)));
 }

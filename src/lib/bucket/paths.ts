@@ -78,5 +78,22 @@ export function validateName(name: string): string | null {
   if (!trimmed) return "Enter a name.";
   if (trimmed.includes("/")) return "Names can't contain “/”.";
   if (trimmed === "." || trimmed === "..") return "Choose a different name.";
+  if (/[\u0000-\u001f\u007f]/.test(trimmed)) return "Names can't contain control characters.";
+  if (new TextEncoder().encode(trimmed).length > 255) return "That name is too long.";
   return null;
+}
+
+const MAX_KEY_BYTES = 1024;
+
+/**
+ * True for a well-formed file key or folder path ("" is the root). Rejects
+ * "." and ".." segments, empty segments and control characters, so a request
+ * can never be rewritten into a different key on its way to the proxy.
+ */
+export function isSafePath(path: string): boolean {
+  if (path === "") return true;
+  if (new TextEncoder().encode(path).length > MAX_KEY_BYTES) return false;
+  if (/[\u0000-\u001f\u007f]/.test(path)) return false;
+  const segments = path.endsWith("/") ? path.slice(0, -1).split("/") : path.split("/");
+  return segments.every((segment) => segment !== "" && segment !== "." && segment !== "..");
 }
