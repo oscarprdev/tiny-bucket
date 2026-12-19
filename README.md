@@ -19,7 +19,7 @@ Built with Next.js 16 (App Router, Cache Components, React Compiler), Tailwind C
    cp .env.example .env.local
    # R2_PROXY_URL      where the proxy listens, e.g. http://localhost:8080
    # R2_PROXY_API_KEY  the key you added to the proxy's API_KEYS
-   # APP_PASSWORD      the password you sign in with
+   # APP_PASSWORD      the password you sign in with, 12+ characters
    # SESSION_SECRET    32+ random characters: openssl rand -base64 32
    ```
 
@@ -34,14 +34,21 @@ Built with Next.js 16 (App Router, Cache Components, React Compiler), Tailwind C
 
 ## Security
 
-Tiny Bucket is for one person: a single password (`APP_PASSWORD`) unlocks everything. Signing in sets a 30-day HttpOnly cookie signed with `SESSION_SECRET`. Changing either variable signs out every browser.
+Tiny Bucket is for one person: a single password (`APP_PASSWORD`, 12+ characters) unlocks everything. Signing in sets a 7-day HttpOnly cookie signed with `SESSION_SECRET`. Sessions can't be revoked one by one: changing either variable signs out every browser.
 
-- `src/proxy.ts` sends signed-out visitors to `/login` and keeps the image optimizer behind the login.
-- The folder page, every Server Action and the `/api/files` route handlers check the session again. Proxy skips `/api` on purpose, because it would buffer upload bodies.
-- Image thumbnails use a per-file signed token that expires within two days, because the image optimizer fetches files without cookies.
-- Failed sign-ins wait a moment before answering. There is no lockout, so use a long password, and serve the app over HTTPS when it isn't on localhost.
+- **Sign-in:** after 5 wrong passwords from one client, or 25 from all clients, sign-in pauses for 15 minutes. Counts are kept in memory, so this assumes a single running instance.
+- **Access checks:** `src/proxy.ts` sends signed-out visitors to `/login` and keeps the image optimizer behind the login. The folder page, every Server Action and the `/api/files` route handlers check the session again. Proxy skips `/api` on purpose, because it would buffer upload bodies.
+- **Thumbnails:** the image optimizer fetches files without cookies, so thumbnails use a per-file signed token that expires within two days.
+- **Inputs:** every file key and folder path is checked before it reaches the proxy. `.`, `..`, empty segments and control characters are rejected, and proxy redirects are never followed.
+- **Served files:** files are sent with `Content-Security-Policy: sandbox` (PDFs excepted, so they can render), `nosniff`, and only this app may frame them. HTML, SVG, XML and JavaScript files always download instead of opening.
+- **Pages:** other sites can't frame the app, `Referrer-Policy: no-referrer` keeps paths and signed URLs out of Referer headers, and HSTS is sent in production.
+- **API key:** it stays on the server. The browser only talks to this app, which calls the proxy.
 
-The API key stays on the server: the browser only talks to this app, which calls the proxy. Files are streamed through `/api/files/...` with `Content-Security-Policy: sandbox` so uploaded HTML or SVG can't run scripts.
+When you deploy it:
+
+- Serve it over HTTPS.
+- Don't put a shared CDN cache in front of `/_next/image`.
+- If you run it behind a reverse proxy, make it set `X-Forwarded-For` so the per-client limit sees real IPs.
 
 ## How it works
 
