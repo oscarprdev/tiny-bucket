@@ -6,7 +6,7 @@ import { FolderMessage } from "@/components/browser/folder-message";
 
 export default function FilesError({ retry }: { error: unknown; retry: () => void }) {
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 py-10 sm:px-10 sm:py-16">
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 pt-8 pb-16 sm:px-10 sm:pt-12">
       <FolderMessage
         icon={Alert02Icon}
         title="Something went wrong"

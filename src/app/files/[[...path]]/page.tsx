@@ -10,6 +10,7 @@ import { FolderSkeleton } from "@/components/browser/folder-skeleton";
 import { NewFolderButton } from "@/components/browser/new-folder-button";
 import { UploadButton } from "@/components/uploads/upload-button";
 import { UploadDropZone } from "@/components/uploads/upload-drop-zone";
+import { requireSession } from "@/lib/auth/session";
 import { getBucket } from "@/lib/bucket/client";
 import { describeError } from "@/lib/bucket/errors";
 import { folderFromSegments, folderHref } from "@/lib/bucket/paths";
@@ -21,7 +22,7 @@ const MAX_PAGES = 10;
 
 export default function FolderPage({ params }: PageProps<"/files/[[...path]]">) {
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 py-10 sm:px-10 sm:py-16">
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 pt-8 pb-16 sm:px-10 sm:pt-12">
       <Suspense fallback={<FolderSkeleton />}>
         <FolderView params={params} />
       </Suspense>
@@ -30,6 +31,7 @@ export default function FolderPage({ params }: PageProps<"/files/[[...path]]">) 
 }
 
 async function FolderView({ params }: Pick<PageProps<"/files/[[...path]]">, "params">) {
+  await requireSession();
   const { path } = await params;
   const folder = folderFromSegments(path);
 
