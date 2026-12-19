@@ -1,0 +1,214 @@
+import "server-only";
+
+import { encodePath } from "./paths";
+import type { BucketFile, BucketFolder, Listing, MoveResult } from "./types";
+
+/** Error codes returned by the proxy, plus "unavailable" when it can't be reached. */
+export type BucketErrorCode =
+  | "invalid_input"
+  | "not_found"
+  | "already_exists"
+  | "invalid_range"
+  | "too_large"
+  | "unauthorized"
+  | "internal"
+  | "unavailable";
+
+export class BucketError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code: BucketErrorCode,
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+    this.name = "BucketError";
+  }
+}
+
+type BucketClientOptions = {
+  /** Base URL of the my-r2-bucket proxy, e.g. http://localhost:8080. */
+  baseUrl: string;
+  apiKey: string;
+  fetch?: typeof fetch;
+};
+
+type UploadOptions = {
+  contentType?: string | null;
+  contentLength?: string | null;
+  overwrite?: boolean;
+};
+
+type DownloadOptions = {
+  range?: string | null;
+  ifNoneMatch?: string | null;
+  download?: boolean;
+};
+
+/** Raw JSON shapes of the proxy API. */
+type ApiFile = {
+  key: string;
+  name: string;
+  folder: string;
+  size: number;
+  content_type?: string;
+  etag?: string;
+  last_modified?: string;
+  public_url?: string;
+};
+type ApiListing = {
+  folder: string;
+  folders: BucketFolder[];
+  files: ApiFile[];
+  next_cursor?: string;
+};
+type ApiError = { error?: { code?: string; message?: string } };
+
+/**
+ * Typed client for the my-r2-bucket HTTP API. It runs on the server only, so
+ * the API key never reaches the browser.
+ */
+export class BucketClient {
+  readonly #baseUrl: string;
+  readonly #apiKey: string;
+  readonly #fetch: typeof fetch;
+
+  constructor({ baseUrl, apiKey, fetch: fetchImpl = fetch }: BucketClientOptions) {
+    this.#baseUrl = baseUrl.replace(/\/+$/, "");
+    this.#apiKey = apiKey;
+    this.#fetch = fetchImpl;
+  }
+
+  async list(folder: string, options: { cursor?: string; limit?: number } = {}): Promise<Listing> {
+    const params = new URLSearchParams({ folder, limit: String(options.limit ?? 1000) });
+    if (options.cursor) params.set("cursor", options.cursor);
+    const data = await this.#json<ApiListing>(`/v1/objects?${params}`);
+    return {
+      folder: data.folder,
+      folders: data.folders,
+      files: data.files.map(toFile),
+      nextCursor: data.next_cursor || null,
+    };
+  }
+
+  async stat(key: string): Promise<BucketFile> {
+    return toFile(await this.#json<ApiFile>(`/v1/metadata/${encodePath(key)}`));
+  }
+
+  async createFolder(path: string): Promise<BucketFolder> {
+    return this.#json<BucketFolder>("/v1/folders", {
+      method: "POST",
+      body: JSON.stringify({ path }),
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  async deleteFile(key: string): Promise<void> {
+    await this.#request(`/v1/objects/${encodePath(key)}`, { method: "DELETE" });
+  }
+
+  /** Deletes a folder and everything in it. Returns the number of objects removed. */
+  async deleteFolder(path: string): Promise<number> {
+    const data = await this.#json<{ deleted: number }>(`/v1/folders/${encodePath(path)}`, {
+      method: "DELETE",
+    });
+    return data.deleted;
+  }
+
+  /** Renames or moves a file, or a whole folder when `from` ends in "/". */
+  async move(input: { from: string; to: string; overwrite?: boolean }): Promise<MoveResult> {
+    return this.#json<MoveResult>("/v1/move", {
+      method: "POST",
+      body: JSON.stringify({ from: input.from, to: input.to, overwrite: input.overwrite ?? false }),
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  /** Streams a file body to the bucket without buffering it. */
+  async upload(key: string, body: ReadableStream<Uint8Array>, options: UploadOptions = {}): Promise<BucketFile> {
+    const headers = new Headers();
+    if (options.contentType) headers.set("Content-Type", options.contentType);
+    if (options.contentLength) headers.set("Content-Length", options.contentLength);
+    const params = new URLSearchParams({ overwrite: String(options.overwrite ?? false) });
+    const data = await this.#json<ApiFile>(`/v1/objects/${encodePath(key)}?${params}`, {
+      method: "PUT",
+      body,
+      headers,
+      duplex: "half",
+    } as RequestInit);
+    return toFile(data);
+  }
+
+  /**
+   * Opens a file for streaming. Returns the proxy response as is (200, 206 or
+   * 304) so callers can pass it through, including Range support.
+   */
+  async download(key: string, options: DownloadOptions = {}): Promise<Response> {
+    const headers = new Headers();
+    if (options.range) headers.set("Range", options.range);
+    if (options.ifNoneMatch) headers.set("If-None-Match", options.ifNoneMatch);
+    const query = options.download ? "?download=true" : "";
+    return this.#request(`/v1/objects/${encodePath(key)}${query}`, { headers }, [304]);
+  }
+
+  async #json<T>(path: string, init?: RequestInit): Promise<T> {
+    const response = await this.#request(path, init);
+    return (await response.json()) as T;
+  }
+
+  async #request(path: string, init: RequestInit = {}, okStatuses: number[] = []): Promise<Response> {
+    const headers = new Headers(init.headers);
+    headers.set("Authorization", `Bearer ${this.#apiKey}`);
+
+    let response: Response;
+    try {
+      response = await this.#fetch(`${this.#baseUrl}${path}`, { ...init, headers });
+    } catch (cause) {
+      throw new BucketError(`Can't reach the bucket proxy at ${this.#baseUrl}`, 503, "unavailable", { cause });
+    }
+
+    if (response.ok || okStatuses.includes(response.status)) return response;
+    throw await toBucketError(response);
+  }
+}
+
+async function toBucketError(response: Response): Promise<BucketError> {
+  if (response.status === 401) {
+    return new BucketError("The proxy rejected the API key", 401, "unauthorized");
+  }
+  let body: ApiError = {};
+  try {
+    body = (await response.json()) as ApiError;
+  } catch {
+    // Not JSON (e.g. a gateway error page). Fall back to the status text.
+  }
+  const code = (body.error?.code as BucketErrorCode | undefined) ?? "internal";
+  return new BucketError(body.error?.message ?? response.statusText, response.status, code);
+}
+
+function toFile(file: ApiFile): BucketFile {
+  return {
+    key: file.key,
+    name: file.name,
+    folder: file.folder,
+    size: file.size,
+    contentType: file.content_type ?? "application/octet-stream",
+    etag: file.etag ?? "",
+    lastModified: file.last_modified ?? "",
+    publicUrl: file.public_url ?? null,
+  };
+}
+
+let bucket: BucketClient | undefined;
+
+/** The app-wide client, configured from R2_PROXY_URL and R2_PROXY_API_KEY. */
+export function getBucket(): BucketClient {
+  if (bucket) return bucket;
+  const baseUrl = process.env.R2_PROXY_URL;
+  const apiKey = process.env.R2_PROXY_API_KEY;
+  if (!baseUrl || !apiKey) {
+    throw new Error("Set R2_PROXY_URL and R2_PROXY_API_KEY in .env.local to connect to your bucket.");
+  }
+  bucket = new BucketClient({ baseUrl, apiKey });
+  return bucket;
+}

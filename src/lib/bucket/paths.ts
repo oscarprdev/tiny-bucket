@@ -1,0 +1,59 @@
+/**
+ * Path helpers shared by server and client code. Folder paths always end in
+ * "/" and the bucket root is the empty string, matching the proxy API.
+ */
+
+/** URL-encodes each segment of a key or folder path, keeping the slashes. */
+export function encodePath(path: string): string {
+  return path.split("/").map(encodeURIComponent).join("/");
+}
+
+/** Builds a folder path from decoded route segments. */
+export function folderFromSegments(segments: string[] | undefined): string {
+  if (!segments?.length) return "";
+  return `${segments.join("/")}/`;
+}
+
+/** Splits a folder path into its names: "a/b/" -> ["a", "b"]. */
+export function folderSegments(folder: string): string[] {
+  return folder.split("/").filter(Boolean);
+}
+
+/** The page that lists a folder. */
+export function folderHref(folder: string): string {
+  const trimmed = folder.replace(/\/+$/, "");
+  return trimmed ? `/files/${encodePath(trimmed)}` : "/files";
+}
+
+/** The parent folder of a file key or folder path. */
+export function parentFolder(path: string): string {
+  const trimmed = path.replace(/\/+$/, "");
+  const index = trimmed.lastIndexOf("/");
+  return index === -1 ? "" : trimmed.slice(0, index + 1);
+}
+
+/** Joins a folder path and a name: ("a/", "b.png") -> "a/b.png". */
+export function joinPath(folder: string, name: string): string {
+  return `${folder}${name}`;
+}
+
+/**
+ * Same-origin URL that streams a file through this app, so private files can
+ * be previewed without exposing the proxy API key.
+ */
+export function fileUrl(key: string, options: { download?: boolean; version?: string } = {}): string {
+  const params = new URLSearchParams();
+  if (options.download) params.set("download", "1");
+  if (options.version) params.set("v", options.version);
+  const query = params.size ? `?${params}` : "";
+  return `/api/files/${encodePath(key)}${query}`;
+}
+
+/** Checks a single file or folder name typed by the user. Returns an error message or null. */
+export function validateName(name: string): string | null {
+  const trimmed = name.trim();
+  if (!trimmed) return "Enter a name.";
+  if (trimmed.includes("/")) return "Names can't contain “/”.";
+  if (trimmed === "." || trimmed === "..") return "Choose a different name.";
+  return null;
+}
