@@ -1,6 +1,7 @@
 import "server-only";
 import { encodePath } from "./paths";
-import type { BucketScope } from "./scope";
+import { BucketRoot } from "./root";
+import { DEMO_FOLDER, type BucketScope } from "./scope";
 import type { BucketFile, BucketFolder, Listing, MoveResult } from "./types";
 
 /** Error codes returned by the proxy, plus "unavailable" when it can't be reached. */
@@ -30,6 +31,8 @@ type BucketClientOptions = {
   /** Base URL of the my-r2-bucket proxy, e.g. http://localhost:8080. */
   baseUrl: string;
   apiKey: string;
+  /** The folder this client works inside. The whole bucket when left out. */
+  root?: BucketRoot;
   fetch?: typeof fetch;
 };
 
@@ -66,52 +69,66 @@ type ApiError = { error?: { code?: string; message?: string } };
 
 /**
  * Typed client for the my-r2-bucket HTTP API. It runs on the server only, so
- * the API key never reaches the browser.
+ * the API key never reaches the browser. Every path it takes and returns is
+ * relative to its root folder, so a client with a folder root can't reach
+ * anything outside that folder.
  */
 export class BucketClient {
   readonly #baseUrl: string;
   readonly #apiKey: string;
+  readonly #root: BucketRoot;
   readonly #fetch: typeof fetch;
 
-  constructor({ baseUrl, apiKey, fetch: fetchImpl = fetch }: BucketClientOptions) {
+  constructor({ baseUrl, apiKey, root = new BucketRoot(), fetch: fetchImpl = fetch }: BucketClientOptions) {
     this.#baseUrl = baseUrl.replace(/\/+$/, "");
     this.#apiKey = apiKey;
+    this.#root = root;
     this.#fetch = fetchImpl;
   }
 
   /** Lists a folder's direct children, or every file below it when `recursive` is set. */
   async list(folder: string, options: { cursor?: string; limit?: number; recursive?: boolean } = {}): Promise<Listing> {
-    const params = new URLSearchParams({ folder, limit: String(options.limit ?? 1000) });
+    const params = new URLSearchParams({
+      folder: this.#inside(folder, { allowRoot: true }),
+      limit: String(options.limit ?? 1000),
+    });
     if (options.cursor) params.set("cursor", options.cursor);
     if (options.recursive) params.set("recursive", "true");
     const data = await this.#json<ApiListing>(`/v1/objects?${params}`);
     return {
-      folder: data.folder,
-      folders: data.folders,
-      files: data.files.map(toFile),
+      folder: this.#root.fromBucket(data.folder, { allowRoot: true }) ?? folder,
+      folders: data.folders.flatMap((entry) => {
+        const path = this.#root.fromBucket(entry.path);
+        return path === null ? [] : [{ ...entry, path }];
+      }),
+      files: data.files.flatMap((file) => {
+        const mapped = this.#toFile(file);
+        return mapped ? [mapped] : [];
+      }),
       nextCursor: data.next_cursor || null,
     };
   }
 
   async stat(key: string): Promise<BucketFile> {
-    return toFile(await this.#json<ApiFile>(`/v1/metadata/${encodePath(key)}`));
+    return this.#toKnownFile(await this.#json<ApiFile>(`/v1/metadata/${encodePath(this.#inside(key))}`));
   }
 
   async createFolder(path: string): Promise<BucketFolder> {
-    return this.#json<BucketFolder>("/v1/folders", {
+    const created = await this.#json<BucketFolder>("/v1/folders", {
       method: "POST",
-      body: JSON.stringify({ path }),
+      body: JSON.stringify({ path: this.#inside(path) }),
       headers: { "Content-Type": "application/json" },
     });
+    return { ...created, path: this.#root.fromBucket(created.path) ?? path };
   }
 
   async deleteFile(key: string): Promise<void> {
-    await this.#request(`/v1/objects/${encodePath(key)}`, { method: "DELETE" });
+    await this.#request(`/v1/objects/${encodePath(this.#inside(key))}`, { method: "DELETE" });
   }
 
   /** Deletes a folder and everything in it. Returns the number of objects removed. */
   async deleteFolder(path: string): Promise<number> {
-    const data = await this.#json<{ deleted: number }>(`/v1/folders/${encodePath(path)}`, {
+    const data = await this.#json<{ deleted: number }>(`/v1/folders/${encodePath(this.#inside(path))}`, {
       method: "DELETE",
     });
     return data.deleted;
@@ -119,11 +136,20 @@ export class BucketClient {
 
   /** Renames or moves a file, or a whole folder when `from` ends in "/". */
   async move(input: { from: string; to: string; overwrite?: boolean }): Promise<MoveResult> {
-    return this.#json<MoveResult>("/v1/move", {
+    const result = await this.#json<MoveResult>("/v1/move", {
       method: "POST",
-      body: JSON.stringify({ from: input.from, to: input.to, overwrite: input.overwrite ?? false }),
+      body: JSON.stringify({
+        from: this.#inside(input.from),
+        to: this.#inside(input.to),
+        overwrite: input.overwrite ?? false,
+      }),
       headers: { "Content-Type": "application/json" },
     });
+    return {
+      ...result,
+      from: this.#root.fromBucket(result.from) ?? input.from,
+      to: this.#root.fromBucket(result.to) ?? input.to,
+    };
   }
 
   /** Streams a file body to the bucket without buffering it. */
@@ -132,13 +158,13 @@ export class BucketClient {
     if (options.contentType) headers.set("Content-Type", options.contentType);
     if (options.contentLength) headers.set("Content-Length", options.contentLength);
     const params = new URLSearchParams({ overwrite: String(options.overwrite ?? false) });
-    const data = await this.#json<ApiFile>(`/v1/objects/${encodePath(key)}?${params}`, {
+    const data = await this.#json<ApiFile>(`/v1/objects/${encodePath(this.#inside(key))}?${params}`, {
       method: "PUT",
       body,
       headers,
       duplex: "half",
     } as RequestInit);
-    return toFile(data);
+    return this.#toKnownFile(data);
   }
 
   /**
@@ -150,7 +176,27 @@ export class BucketClient {
     if (options.range) headers.set("Range", options.range);
     if (options.ifNoneMatch) headers.set("If-None-Match", options.ifNoneMatch);
     const query = options.download ? "?download=true" : "";
-    return this.#request(`/v1/objects/${encodePath(key)}${query}`, { headers }, [304]);
+    return this.#request(`/v1/objects/${encodePath(this.#inside(key))}${query}`, { headers }, [304]);
+  }
+
+  /** The path in the real bucket, or an error when it can't be placed inside this client's root. */
+  #inside(path: string, options: { allowRoot?: boolean } = {}): string {
+    const placed = this.#root.toBucket(path, options);
+    if (placed === null) throw new BucketError("That path isn't allowed.", 400, "invalid_input");
+    return placed;
+  }
+
+  /** A file as the account sees it, or null when it lies outside the root. */
+  #toFile(file: ApiFile): BucketFile | null {
+    const key = this.#root.fromBucket(file.key);
+    if (key === null) return null;
+    return toFile({ ...file, key, folder: this.#root.fromBucket(file.folder, { allowRoot: true }) ?? "" });
+  }
+
+  #toKnownFile(file: ApiFile): BucketFile {
+    const mapped = this.#toFile(file);
+    if (!mapped) throw new BucketError("The proxy answered with a file outside the folder.", 502, "internal");
+    return mapped;
   }
 
   async #json<T>(path: string, init?: RequestInit): Promise<T> {
@@ -203,42 +249,31 @@ function toFile(file: ApiFile): BucketFile {
   };
 }
 
-/** The environment variables that point each scope at its own proxy. */
-const PROXY_ENV = {
-  personal: { url: "R2_PROXY_URL", apiKey: "R2_PROXY_API_KEY" },
-  demo: { url: "DEMO_PROXY_URL", apiKey: "DEMO_PROXY_API_KEY" },
-} as const satisfies Record<BucketScope, { url: string; apiKey: string }>;
+/** The folder each scope works inside: the whole bucket for the owner, one folder for the demo. */
+const ROOTS: Record<BucketScope, BucketRoot> = {
+  personal: new BucketRoot(),
+  demo: new BucketRoot(DEMO_FOLDER),
+};
 
 const buckets = new Map<BucketScope, BucketClient>();
 
 /**
- * The client for one scope. The demo account has its own proxy, serving the
- * demo-bucket, so it never shares a connection, key or bucket with the owner.
- * There is no default scope on purpose: every caller has to say which one.
+ * The client for one scope. Both scopes use the same proxy and key; the demo
+ * account's client is confined to the `demo-bucket/` folder inside the owner's
+ * bucket (see BucketRoot), so it never sees or names anything outside it. There
+ * is no default scope on purpose: every caller has to say which one.
  */
 export function getBucket(scope: BucketScope): BucketClient {
   const cached = buckets.get(scope);
   if (cached) return cached;
 
-  const names = PROXY_ENV[scope];
-  const baseUrl = process.env[names.url];
-  const apiKey = process.env[names.apiKey];
+  const baseUrl = process.env.R2_PROXY_URL;
+  const apiKey = process.env.R2_PROXY_API_KEY;
   if (!baseUrl || !apiKey) {
-    throw new Error(`Set ${names.url} and ${names.apiKey} in .env.local to connect to the ${scope} bucket.`);
-  }
-  if (scope === "demo" && sameProxy(baseUrl, process.env[PROXY_ENV.personal.url])) {
-    throw new Error(`${names.url} must be the demo-bucket proxy, not the one for your own bucket.`);
+    throw new Error("Set R2_PROXY_URL and R2_PROXY_API_KEY in .env.local to connect to the bucket.");
   }
 
-  const client = new BucketClient({ baseUrl, apiKey });
+  const client = new BucketClient({ baseUrl, apiKey, root: ROOTS[scope] });
   buckets.set(scope, client);
   return client;
-}
-
-function normalizeUrl(url: string): string {
-  return url.trim().replace(/\/+$/, "").toLowerCase();
-}
-
-function sameProxy(a: string, b: string | undefined): boolean {
-  return b !== undefined && normalizeUrl(a) === normalizeUrl(b);
 }

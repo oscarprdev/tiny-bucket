@@ -1,16 +1,18 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BucketClient, BucketError } from "./client";
+import { BucketRoot } from "./root";
 
-function setup(response: Response | (() => Promise<Response>)) {
+function setup(response: Response | (() => Promise<Response>), root?: BucketRoot) {
   const fetch = vi.fn<typeof globalThis.fetch>(typeof response === "function" ? response : async () => response);
-  const client = new BucketClient({ baseUrl: "https://proxy.test/", apiKey: "secret-key", fetch });
+  const client = new BucketClient({ baseUrl: "https://proxy.test/", apiKey: "secret-key", root, fetch });
   const lastCall = () => {
     const [url, init] = fetch.mock.calls.at(-1) ?? [];
     return {
       url: url instanceof Request ? url.url : String(url),
       init: init ?? {},
       headers: new Headers(init?.headers),
+      body: typeof init?.body === "string" ? (JSON.parse(init.body) as unknown) : null,
     };
   };
   return { client, fetch, lastCall };
@@ -71,6 +73,78 @@ describe("BucketClient", () => {
   });
 });
 
+describe("BucketClient inside a folder", () => {
+  const root = new BucketRoot("demo-bucket/");
+
+  it("lists the folder as the top level and hides its prefix", async () => {
+    const { client, lastCall } = setup(
+      json({
+        folder: "demo-bucket/",
+        folders: [
+          { path: "demo-bucket/Trip/", name: "Trip" },
+          { path: "demo-bucket/", name: "demo-bucket" },
+        ],
+        files: [
+          { key: "demo-bucket/a.txt", name: "a.txt", folder: "demo-bucket/", size: 1 },
+          { key: "demo-bucket/Trip/b.txt", name: "b.txt", folder: "demo-bucket/Trip/", size: 2 },
+          { key: "secret.txt", name: "secret.txt", folder: "", size: 3 },
+        ],
+      }),
+      root,
+    );
+    const listing = await client.list("");
+
+    expect(new URL(lastCall().url).searchParams.get("folder")).toBe("demo-bucket/");
+    expect(listing.folder).toBe("");
+    expect(listing.folders).toEqual([{ path: "Trip/", name: "Trip" }]);
+    expect(listing.files.map((file) => [file.key, file.folder])).toEqual([
+      ["a.txt", ""],
+      ["Trip/b.txt", "Trip/"],
+    ]);
+  });
+
+  it("places every request inside the folder", async () => {
+    const { client, lastCall } = setup(async () => json({ deleted: 1 }), root);
+
+    await client.deleteFile("Trip/my cat.png");
+    expect(lastCall().url).toBe("https://proxy.test/v1/objects/demo-bucket/Trip/my%20cat.png");
+
+    await client.deleteFolder("Trip/");
+    expect(lastCall().url).toBe("https://proxy.test/v1/folders/demo-bucket/Trip/");
+
+    await client.download("a.txt");
+    expect(lastCall().url).toBe("https://proxy.test/v1/objects/demo-bucket/a.txt");
+  });
+
+  it("moves and creates inside the folder and answers with the account's paths", async () => {
+    const { client, lastCall } = setup(
+      json({ from: "demo-bucket/a.txt", to: "demo-bucket/Trip/a.txt", moved: 1 }),
+      root,
+    );
+    const moved = await client.move({ from: "a.txt", to: "Trip/" });
+    expect(lastCall().body).toMatchObject({
+      from: "demo-bucket/a.txt",
+      to: "demo-bucket/Trip/",
+    });
+    expect(moved).toEqual({ from: "a.txt", to: "Trip/a.txt", moved: 1 });
+
+    const created = setup(json({ path: "demo-bucket/Trip/", name: "Trip" }), root);
+    expect(await created.client.createFolder("Trip/")).toEqual({ path: "Trip/", name: "Trip" });
+    expect(created.lastCall().body).toEqual({ path: "demo-bucket/Trip/" });
+  });
+
+  it("turns away paths that could leave the folder, without calling the proxy", async () => {
+    const { client, fetch } = setup(new Response(null, { status: 204 }), root);
+
+    await expect(client.deleteFile("../secret.txt")).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(client.download("a/../../secret.txt")).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(client.move({ from: "a.txt", to: "../a.txt" })).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(client.createFolder("../Other/")).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(client.deleteFolder("")).rejects.toMatchObject({ code: "invalid_input" });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
 async function loadGetBucket() {
   vi.resetModules();
   return (await import("./client")).getBucket;
@@ -83,37 +157,34 @@ function configure(env: Record<string, string>) {
 describe("getBucket", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it("connects each scope to its own proxy", async () => {
-    configure({
-      R2_PROXY_URL: "https://mine.test",
-      R2_PROXY_API_KEY: "mine",
-      DEMO_PROXY_URL: "https://demo.test",
-      DEMO_PROXY_API_KEY: "demo",
-    });
+  it("gives each scope its own client, cached", async () => {
+    configure({ R2_PROXY_URL: "https://mine.test", R2_PROXY_API_KEY: "mine" });
     const getBucket = await loadGetBucket();
     expect(getBucket("demo")).not.toBe(getBucket("personal"));
     expect(getBucket("demo")).toBe(getBucket("demo"));
   });
 
-  it("never falls back to the personal proxy when the demo one isn't set", async () => {
-    configure({
-      R2_PROXY_URL: "https://mine.test",
-      R2_PROXY_API_KEY: "mine",
-      DEMO_PROXY_URL: "",
-      DEMO_PROXY_API_KEY: "",
-    });
-    const getBucket = await loadGetBucket();
-    expect(() => getBucket("demo")).toThrow(/DEMO_PROXY_URL/);
+  it("confines the demo to its folder and leaves the owner the whole bucket", async () => {
+    configure({ R2_PROXY_URL: "https://mine.test", R2_PROXY_API_KEY: "mine" });
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetch);
+    try {
+      const getBucket = await loadGetBucket();
+      await getBucket("demo").deleteFile("a.txt");
+      await getBucket("personal").deleteFile("a.txt");
+      expect(fetch.mock.calls.map(([url]) => (url instanceof Request ? url.url : url.toString()))).toEqual([
+        "https://mine.test/v1/objects/demo-bucket/a.txt",
+        "https://mine.test/v1/objects/a.txt",
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
-  it("refuses a demo proxy that is really the personal one", async () => {
-    configure({
-      R2_PROXY_URL: "https://mine.test",
-      R2_PROXY_API_KEY: "mine",
-      DEMO_PROXY_URL: "https://MINE.test/",
-      DEMO_PROXY_API_KEY: "demo",
-    });
+  it("asks for the proxy settings when they aren't set", async () => {
+    configure({ R2_PROXY_URL: "", R2_PROXY_API_KEY: "" });
     const getBucket = await loadGetBucket();
-    expect(() => getBucket("demo")).toThrow(/demo-bucket proxy/);
+    expect(() => getBucket("demo")).toThrow(/R2_PROXY_API_KEY/);
+    expect(() => getBucket("personal")).toThrow(/R2_PROXY_URL/);
   });
 });

@@ -3,9 +3,6 @@ import { defineConfig, devices } from "@playwright/test";
 import {
   E2E_AUTH_PORT,
   E2E_AUTH_URL,
-  E2E_DEMO_PROXY_KEY,
-  E2E_DEMO_PROXY_PORT,
-  E2E_DEMO_PROXY_URL,
   E2E_DEMO_USER,
   E2E_PROXY_KEY as PROXY_KEY,
   E2E_PROXY_PORT as PROXY_PORT,
@@ -15,7 +12,7 @@ import {
 
 /*
  * End-to-end tests run the production build against in-memory fakes of the
- * my-r2-bucket proxy (e2e/fake-proxy.ts, one for the owner and one for the demo-bucket) and of Auth Manager (e2e/fake-auth.ts),
+ * my-r2-bucket proxy (e2e/fake-proxy.ts, whose demo-bucket/ folder is the demo account's) and of Auth Manager (e2e/fake-auth.ts),
  * so they need no R2 account and no real sign-in service.
  */
 
@@ -42,13 +39,6 @@ export default defineConfig({
       reuseExistingServer: !isCI,
     },
     {
-      // The demo-bucket: a second proxy, so the demo account never shares a bucket with the first.
-      command: "node e2e/fake-proxy.ts",
-      url: `${E2E_DEMO_PROXY_URL}/healthz`,
-      env: { PORT: String(E2E_DEMO_PROXY_PORT), FAKE_PROXY_KEY: E2E_DEMO_PROXY_KEY },
-      reuseExistingServer: !isCI,
-    },
-    {
       command: "node e2e/fake-auth.ts",
       url: `${E2E_AUTH_URL}/healthz`,
       env: {
@@ -71,8 +61,6 @@ export default defineConfig({
         APP_URL: `http://localhost:${APP_PORT}`,
         DEMO_EMAIL: E2E_DEMO_USER.email,
         DEMO_PASSWORD: E2E_DEMO_USER.password,
-        DEMO_PROXY_URL: E2E_DEMO_PROXY_URL,
-        DEMO_PROXY_API_KEY: E2E_DEMO_PROXY_KEY,
         SESSION_SECRET: "e2e-session-secret-that-is-long-enough",
         NEXT_TELEMETRY_DISABLED: "1",
       },

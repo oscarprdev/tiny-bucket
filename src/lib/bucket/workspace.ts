@@ -11,8 +11,8 @@ import type { Snapshot } from "./usage";
 
 /*
  * A workspace is the bucket a signed-in account works on, with the limits that
- * come with it. The demo account gets the separate demo-bucket and a small
- * allowance; the owner gets their own bucket without limits. Every page,
+ * come with it. The demo account gets its own folder inside the owner's bucket
+ * and a small allowance; the owner gets the whole bucket without limits. Every page,
  * Server Action and route handler asks for its workspace instead of picking a
  * bucket itself, so one account can't reach the other's files.
  */

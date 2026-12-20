@@ -23,9 +23,9 @@ export function isSigningConfigured(): boolean {
 }
 
 /**
- * A token that grants read access to one file in one bucket for a day or two.
- * The scope is signed in, so a thumbnail of the demo bucket can never open a
- * file in the personal one. The expiry is rounded to the day so URLs, and the
+ * A token that grants read access to one file in one scope for a day or two.
+ * The scope is signed in, so a thumbnail from the demo folder can never open a
+ * file in the personal bucket. The expiry is rounded to the day so URLs, and the
  * optimizer's cache, stay stable.
  */
 export function createFileToken(key: string, scope: BucketScope, now = Date.now()): string {

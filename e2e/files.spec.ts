@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
-import { E2E_DEMO_PROXY_KEY, E2E_DEMO_PROXY_URL, E2E_PROXY_KEY, E2E_PROXY_URL, E2E_USER } from "./env";
+import { E2E_DEMO_FOLDER, E2E_PROXY_KEY, E2E_PROXY_URL, E2E_USER } from "./env";
 
 async function signIn(page: Page) {
   await page.goto("/login");
@@ -106,26 +106,27 @@ test("shows files and folders added outside the app after Refresh", async ({ pag
   await expect(page.getByRole("link", { name: folder })).toBeVisible();
 });
 
-/** Empties the fake demo-bucket, since it keeps its files between tests and retries. */
-async function emptyDemoBucket(request: APIRequestContext) {
-  const headers = { Authorization: `Bearer ${E2E_DEMO_PROXY_KEY}` };
-  const listing = await request.get(`${E2E_DEMO_PROXY_URL}/v1/objects?folder=&recursive=true`, { headers });
+/** Empties the demo folder of the fake bucket, since it keeps its files between tests and retries. */
+async function emptyDemoFolder(request: APIRequestContext) {
+  const headers = { Authorization: `Bearer ${E2E_PROXY_KEY}` };
+  const listing = await request.get(`${E2E_PROXY_URL}/v1/objects?folder=${E2E_DEMO_FOLDER}&recursive=true`, {
+    headers,
+  });
   const { files = [], folders = [] } = (await listing.json()) as {
     files?: { key: string }[];
     folders?: { path: string }[];
   };
-  for (const file of files)
-    await request.delete(`${E2E_DEMO_PROXY_URL}/v1/objects/${encodeURI(file.key)}`, { headers });
+  for (const file of files) await request.delete(`${E2E_PROXY_URL}/v1/objects/${encodeURI(file.key)}`, { headers });
   for (const folder of folders)
-    await request.delete(`${E2E_DEMO_PROXY_URL}/v1/folders/${encodeURI(folder.path)}`, { headers });
+    await request.delete(`${E2E_PROXY_URL}/v1/folders/${encodeURI(folder.path)}`, { headers });
 }
 
-test("keeps the demo account out of the owner's bucket and inside its limits", async ({ page, request }) => {
+test("keeps the demo account in its own folder and inside its limits", async ({ page, request }) => {
   const id = Date.now().toString(36);
   const secret = `private-${id}.txt`;
-  await emptyDemoBucket(request);
+  await emptyDemoFolder(request);
 
-  // A file in the owner's own bucket, which the demo account must never see.
+  // A file outside the demo folder, which the demo account must never see.
   const mine = await request.put(`${E2E_PROXY_URL}/v1/objects/${secret}`, {
     headers: { Authorization: `Bearer ${E2E_PROXY_KEY}`, "Content-Type": "text/plain" },
     data: "mine",
@@ -143,6 +144,14 @@ test("keeps the demo account out of the owner's bucket and inside its limits", a
   await page.getByLabel("Folder name").fill("First");
   await page.getByRole("button", { name: "Create" }).click();
   await expect(page.getByRole("link", { name: "First" })).toBeVisible();
+
+  // It lives inside the demo folder of the owner's bucket.
+  const stored = await request.get(`${E2E_PROXY_URL}/v1/objects?folder=${E2E_DEMO_FOLDER}`, {
+    headers: { Authorization: `Bearer ${E2E_PROXY_KEY}` },
+  });
+  expect(((await stored.json()) as { folders: { path: string }[] }).folders.map((folder) => folder.path)).toEqual([
+    `${E2E_DEMO_FOLDER}First/`,
+  ]);
 
   await page.getByRole("button", { name: "New folder" }).click();
   await page.getByLabel("Folder name").fill("Second");
