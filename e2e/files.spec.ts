@@ -1,10 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { E2E_PASSWORD, E2E_PROXY_KEY, E2E_PROXY_URL } from "./env";
+import { E2E_PROXY_KEY, E2E_PROXY_URL, E2E_USER } from "./env";
 
 async function signIn(page: Page) {
   await page.goto("/login");
-  await page.getByLabel("Password").fill(E2E_PASSWORD);
+  await page.getByRole("textbox", { name: "Email" }).fill(E2E_USER.email);
+  await page.getByLabel("Password").fill(E2E_USER.password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/files$/);
 }
@@ -13,13 +14,23 @@ test("sends signed-out visitors to sign in, and back where they were after", asy
   await page.goto("/files?view=1");
   await expect(page).toHaveURL(/\/login\?next=/);
 
+  await page.getByRole("textbox", { name: "Email" }).fill(E2E_USER.email);
   await page.getByLabel("Password").fill("not the password");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByText("That password isn't right.")).toBeVisible();
+  await expect(page.getByText("That email or password isn't right.")).toBeVisible();
 
-  await page.getByLabel("Password").fill(E2E_PASSWORD);
+  await page.getByLabel("Password").fill(E2E_USER.password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/files\?view=1$/);
+});
+
+test("signs out and asks to sign in again", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+
+  await page.goto("/files");
+  await expect(page).toHaveURL(/\/login\?next=/);
 });
 
 test("keeps files private from signed-out requests", async ({ request }) => {

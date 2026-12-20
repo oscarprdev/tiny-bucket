@@ -1,10 +1,18 @@
 import { defineConfig, devices } from "@playwright/test";
 
-import { E2E_PASSWORD, E2E_PROXY_KEY as PROXY_KEY, E2E_PROXY_PORT as PROXY_PORT, E2E_PROXY_URL } from "./e2e/env";
+import {
+  E2E_AUTH_PORT,
+  E2E_AUTH_URL,
+  E2E_PROXY_KEY as PROXY_KEY,
+  E2E_PROXY_PORT as PROXY_PORT,
+  E2E_PROXY_URL,
+  E2E_USER,
+} from "./e2e/env";
 
 /*
- * End-to-end tests run the production build against an in-memory fake of the
- * my-r2-bucket proxy (e2e/fake-proxy.ts), so they need no R2 account.
+ * End-to-end tests run the production build against in-memory fakes of the
+ * my-r2-bucket proxy (e2e/fake-proxy.ts) and of Auth Manager (e2e/fake-auth.ts),
+ * so they need no R2 account and no real sign-in service.
  */
 
 const isCI = Boolean(process.env.CI);
@@ -30,12 +38,20 @@ export default defineConfig({
       reuseExistingServer: !isCI,
     },
     {
+      command: "node e2e/fake-auth.ts",
+      url: `${E2E_AUTH_URL}/healthz`,
+      env: { PORT: String(E2E_AUTH_PORT), FAKE_AUTH_EMAIL: E2E_USER.email, FAKE_AUTH_PASSWORD: E2E_USER.password },
+      reuseExistingServer: !isCI,
+    },
+    {
       command: `pnpm build && pnpm start --port ${APP_PORT}`,
       url: `http://localhost:${APP_PORT}/login`,
       env: {
         R2_PROXY_URL: E2E_PROXY_URL,
         R2_PROXY_API_KEY: PROXY_KEY,
-        APP_PASSWORD: E2E_PASSWORD,
+        AUTH_URL: E2E_AUTH_URL,
+        AUTH_APP_ID: "tiny-bucket",
+        APP_URL: `http://localhost:${APP_PORT}`,
         SESSION_SECRET: "e2e-session-secret-that-is-long-enough",
         NEXT_TELEMETRY_DISABLED: "1",
       },
