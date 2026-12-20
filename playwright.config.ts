@@ -52,6 +52,8 @@ export default defineConfig({
         AUTH_URL: E2E_AUTH_URL,
         AUTH_APP_ID: "tiny-bucket",
         APP_URL: `http://localhost:${APP_PORT}`,
+        DEMO_EMAIL: E2E_USER.email,
+        DEMO_PASSWORD: E2E_USER.password,
         SESSION_SECRET: "e2e-session-secret-that-is-long-enough",
         NEXT_TELEMETRY_DISABLED: "1",
       },

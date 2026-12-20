@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 
+import { DemoToast } from "@/components/auth/demo-toast";
+import { demoCredentials } from "@/lib/auth/demo";
+
 import { SignUpForm } from "./signup-form";
 
 export const metadata: Metadata = { title: "Create an account" };
@@ -14,6 +17,7 @@ export default function SignUpPage() {
             One account signs you in to Tiny Bucket and the other apps.
           </p>
         </div>
+        {demoCredentials() && <DemoToast />}
         <SignUpForm />
       </div>
     </main>

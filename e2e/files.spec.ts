@@ -24,6 +24,13 @@ test("sends signed-out visitors to sign in, and back where they were after", asy
   await expect(page).toHaveURL(/\/files\?view=1$/);
 });
 
+test("offers the demo account in a toast and signs in with it", async ({ page }) => {
+  await page.goto("/login");
+  await expect(page.getByText("A demo account is ready")).toBeVisible();
+  await page.getByRole("button", { name: "Try demo" }).click();
+  await expect(page).toHaveURL(/\/files$/);
+});
+
 test("signs out and asks to sign in again", async ({ page }) => {
   await signIn(page);
   await page.getByRole("button", { name: "Sign out" }).click();

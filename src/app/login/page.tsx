@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
+import { demoCredentials } from "@/lib/auth/demo";
 import { createAuthManager } from "@/lib/auth/manager";
 
 import { LoginForm } from "./login-form";
@@ -25,7 +26,7 @@ export default function LoginPage() {
             </div>
           }
         >
-          <LoginForm forgotPasswordUrl={createAuthManager().forgotPasswordUrl()} />
+          <LoginForm forgotPasswordUrl={createAuthManager().forgotPasswordUrl()} demo={demoCredentials() !== null} />
         </Suspense>
       </div>
     </main>

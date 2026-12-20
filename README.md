@@ -103,4 +103,4 @@ src/lib/bucket/           server-only proxy client, error messages, shared path 
 
 ## Deploying
 
-The app runs at https://tiny-bucket.vercel.app, deployed from `main` by Vercel. Set `R2_PROXY_URL`, `R2_PROXY_API_KEY` and `SESSION_SECRET` in the project's environment variables; `AUTH_URL` and `AUTH_APP_ID` default to the deployed Auth Manager and `tiny-bucket`, and `APP_URL` is taken from Vercel's production URL. The app's origin must be registered in Auth Manager under **Apps**.
+The app runs at https://tiny-bucket.vercel.app, deployed from `main` by Vercel. Set `R2_PROXY_URL`, `R2_PROXY_API_KEY` and `SESSION_SECRET` in the project's environment variables; `AUTH_URL` and `AUTH_APP_ID` default to the deployed Auth Manager and `tiny-bucket`, and `APP_URL` is taken from Vercel's production URL. Set `DEMO_EMAIL` and `DEMO_PASSWORD` (the account from `pnpm db:seed-demo` in Auth Manager) to show a “Try demo” toast on the sign-in and sign-up pages. The app's origin must be registered in Auth Manager under **Apps**.
