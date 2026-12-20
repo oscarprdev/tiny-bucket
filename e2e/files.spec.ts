@@ -1,6 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
-import { E2E_PROXY_KEY, E2E_PROXY_URL, E2E_USER } from "./env";
+import { E2E_DEMO_PROXY_KEY, E2E_DEMO_PROXY_URL, E2E_PROXY_KEY, E2E_PROXY_URL, E2E_USER } from "./env";
 
 async function signIn(page: Page) {
   await page.goto("/login");
@@ -104,4 +104,56 @@ test("shows files and folders added outside the app after Refresh", async ({ pag
   await page.getByRole("button", { name: "Refresh" }).click();
   await expect(files.getByText(file, { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: folder })).toBeVisible();
+});
+
+/** Empties the fake demo-bucket, since it keeps its files between tests and retries. */
+async function emptyDemoBucket(request: APIRequestContext) {
+  const headers = { Authorization: `Bearer ${E2E_DEMO_PROXY_KEY}` };
+  const listing = await request.get(`${E2E_DEMO_PROXY_URL}/v1/objects?folder=&recursive=true`, { headers });
+  const { files = [], folders = [] } = (await listing.json()) as {
+    files?: { key: string }[];
+    folders?: { path: string }[];
+  };
+  for (const file of files)
+    await request.delete(`${E2E_DEMO_PROXY_URL}/v1/objects/${encodeURI(file.key)}`, { headers });
+  for (const folder of folders)
+    await request.delete(`${E2E_DEMO_PROXY_URL}/v1/folders/${encodeURI(folder.path)}`, { headers });
+}
+
+test("keeps the demo account out of the owner's bucket and inside its limits", async ({ page, request }) => {
+  const id = Date.now().toString(36);
+  const secret = `private-${id}.txt`;
+  await emptyDemoBucket(request);
+
+  // A file in the owner's own bucket, which the demo account must never see.
+  const mine = await request.put(`${E2E_PROXY_URL}/v1/objects/${secret}`, {
+    headers: { Authorization: `Bearer ${E2E_PROXY_KEY}`, "Content-Type": "text/plain" },
+    data: "mine",
+  });
+  expect(mine.ok()).toBe(true);
+
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Try demo" }).click();
+  await expect(page).toHaveURL(/\/files$/);
+  await expect(page.getByText("This folder is empty")).toBeVisible();
+  await expect(page.getByText(secret)).toBeHidden();
+
+  // One folder is allowed, a second is turned away in the dialog that asked for it.
+  await page.getByRole("button", { name: "New folder" }).click();
+  await page.getByLabel("Folder name").fill("First");
+  await page.getByRole("button", { name: "Create" }).click();
+  await expect(page.getByRole("link", { name: "First" })).toBeVisible();
+
+  await page.getByRole("button", { name: "New folder" }).click();
+  await page.getByLabel("Folder name").fill("Second");
+  await page.getByRole("button", { name: "Create" }).click();
+  await expect(page.getByText("Demo accounts can have 1 folder.")).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  // A file over the 2 MB allowance never leaves the browser.
+  await page
+    .locator('input[type="file"]')
+    .first()
+    .setInputFiles({ name: "big.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(3 * 1024 * 1024) });
+  await expect(page.getByText("That file is 3 MB. Demo accounts can store up to 2 MB in total.")).toBeVisible();
 });
