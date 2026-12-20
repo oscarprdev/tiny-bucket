@@ -46,6 +46,7 @@ Accounts live in [Auth Manager](https://tiny-auth-manager.vercel.app), the Bette
 - **Inputs:** every file key and folder path is checked before it reaches the proxy. `.`, `..`, empty segments and control characters are rejected, and proxy redirects are never followed.
 - **Served files:** files are sent with `Content-Security-Policy: sandbox` (PDFs excepted, so they can render), `nosniff`, and only this app may frame them. HTML, SVG, XML and JavaScript files always download instead of opening.
 - **Pages:** other sites can't frame the app, `Referrer-Policy: no-referrer` keeps paths and signed URLs out of Referer headers, and HSTS is sent in production.
+- **Demo account:** it works on its own `demo-bucket`, through a second proxy, and never reaches your bucket: every page, action and file route picks the bucket from the account's session, and thumbnail tokens are signed for one bucket. The demo is limited to 5 files, 1 folder and 2 MB in total, and each limit shows as a plain message where the action happened (upload tray, New folder, Move).
 - **API key:** it stays on the server. The browser only talks to this app, which calls the proxy.
 
 When you deploy it:
@@ -103,4 +104,4 @@ src/lib/bucket/           server-only proxy client, error messages, shared path 
 
 ## Deploying
 
-The app runs at https://tiny-bucket.vercel.app, deployed from `main` by Vercel. Set `R2_PROXY_URL`, `R2_PROXY_API_KEY` and `SESSION_SECRET` in the project's environment variables; `AUTH_URL` and `AUTH_APP_ID` default to the deployed Auth Manager and `tiny-bucket`, and `APP_URL` is taken from Vercel's production URL. Set `DEMO_EMAIL` and `DEMO_PASSWORD` (the account from `pnpm db:seed-demo` in Auth Manager) to show a “Try demo” toast on the sign-in and sign-up pages. The app's origin must be registered in Auth Manager under **Apps**.
+The app runs at https://tiny-bucket.vercel.app, deployed from `main` by Vercel. Set `R2_PROXY_URL`, `R2_PROXY_API_KEY` and `SESSION_SECRET` in the project's environment variables; `AUTH_URL` and `AUTH_APP_ID` default to the deployed Auth Manager and `tiny-bucket`, and `APP_URL` is taken from Vercel's production URL. Set `DEMO_EMAIL` and `DEMO_PASSWORD` (the account from `pnpm db:seed-demo` in Auth Manager) to show a “Try demo” toast on the sign-in and sign-up pages. The demo needs its own bucket: create `demo-bucket` in R2 with an API token scoped to that bucket only, run a second copy of the proxy with `R2_BUCKET=demo-bucket`, and set `DEMO_PROXY_URL` and `DEMO_PROXY_API_KEY` to it. If they are missing the demo account can't open anything, and it never falls back to your bucket. The app's origin must be registered in Auth Manager under **Apps**.
