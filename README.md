@@ -5,6 +5,7 @@ A calm web UI to upload, organize and view the files in your Cloudflare R2 bucke
 - Browse folders with the path in the URL (`/files/photos/2026`)
 - Upload by dropping files anywhere on the page or with the Upload button, with progress, Replace on name clashes and Retry on failures
 - Create folders, rename, move and delete files and folders
+- See changes made outside the app (R2 dashboard, other services) with Refresh, or by coming back to the tab
 - Preview images, video, audio, PDFs and text files, and step through a folder with the arrow keys
 - Download files and copy their public link when the proxy allows public access
 

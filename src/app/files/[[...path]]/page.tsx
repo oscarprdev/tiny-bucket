@@ -10,6 +10,7 @@ import { FolderHeader } from "@/components/browser/folder-header";
 import { FolderMessage } from "@/components/browser/folder-message";
 import { FolderSkeleton } from "@/components/browser/folder-skeleton";
 import { NewFolderButton } from "@/components/browser/new-folder-button";
+import { RefreshButton } from "@/components/browser/refresh-button";
 import { buttonVariants } from "@/components/ui/button";
 import { UploadButton } from "@/components/uploads/upload-button";
 import { UploadDropZone } from "@/components/uploads/upload-drop-zone";
@@ -78,6 +79,7 @@ async function FolderView({ params }: Pick<PageProps<"/files/[[...path]]">, "par
         summary={summary || null}
         actions={
           <>
+            <RefreshButton />
             <NewFolderButton parent={folder} />
             <UploadButton folder={folder} />
           </>

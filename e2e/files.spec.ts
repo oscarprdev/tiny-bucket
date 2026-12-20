@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { E2E_PASSWORD } from "./env";
+import { E2E_PASSWORD, E2E_PROXY_KEY, E2E_PROXY_URL } from "./env";
 
 async function signIn(page: Page) {
   await page.goto("/login");
@@ -62,4 +62,28 @@ test("creates a folder, uploads a file and moves it with the folder search", asy
   await page.getByRole("link", { name: folder }).click();
   await expect(page.getByRole("heading", { name: folder })).toBeVisible();
   await expect(page.getByRole("region", { name: "Files" }).getByText(file, { exact: true })).toBeVisible();
+});
+
+test("shows files and folders added outside the app after Refresh", async ({ page, request }) => {
+  const id = Date.now().toString(36);
+  const file = `from-r2-${id}.txt`;
+  const folder = `From R2 ${id}`;
+  const files = page.getByRole("region", { name: "Files" });
+  const headers = { Authorization: `Bearer ${E2E_PROXY_KEY}` };
+
+  await signIn(page);
+  await expect(files.getByText(file, { exact: true })).toBeHidden();
+
+  // Another service writes straight to the bucket through the proxy.
+  const upload = await request.put(`${E2E_PROXY_URL}/v1/objects/${file}`, {
+    headers: { ...headers, "Content-Type": "text/plain" },
+    data: "added by another service",
+  });
+  expect(upload.ok()).toBe(true);
+  const create = await request.post(`${E2E_PROXY_URL}/v1/folders`, { headers, data: { path: folder } });
+  expect(create.ok()).toBe(true);
+
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await expect(files.getByText(file, { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: folder })).toBeVisible();
 });

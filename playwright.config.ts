@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-import { E2E_PASSWORD, E2E_PROXY_KEY as PROXY_KEY } from "./e2e/env";
+import { E2E_PASSWORD, E2E_PROXY_KEY as PROXY_KEY, E2E_PROXY_PORT as PROXY_PORT, E2E_PROXY_URL } from "./e2e/env";
 
 /*
  * End-to-end tests run the production build against an in-memory fake of the
@@ -8,7 +8,6 @@ import { E2E_PASSWORD, E2E_PROXY_KEY as PROXY_KEY } from "./e2e/env";
  */
 
 const isCI = Boolean(process.env.CI);
-const PROXY_PORT = 8787;
 const APP_PORT = 3100;
 
 export default defineConfig({
@@ -26,7 +25,7 @@ export default defineConfig({
   webServer: [
     {
       command: "node e2e/fake-proxy.ts",
-      url: `http://127.0.0.1:${PROXY_PORT}/healthz`,
+      url: `${E2E_PROXY_URL}/healthz`,
       env: { PORT: String(PROXY_PORT), FAKE_PROXY_KEY: PROXY_KEY },
       reuseExistingServer: !isCI,
     },
@@ -34,7 +33,7 @@ export default defineConfig({
       command: `pnpm build && pnpm start --port ${APP_PORT}`,
       url: `http://localhost:${APP_PORT}/login`,
       env: {
-        R2_PROXY_URL: `http://127.0.0.1:${PROXY_PORT}`,
+        R2_PROXY_URL: E2E_PROXY_URL,
         R2_PROXY_API_KEY: PROXY_KEY,
         APP_PASSWORD: E2E_PASSWORD,
         SESSION_SECRET: "e2e-session-secret-that-is-long-enough",
