@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useActionState } from "react";
 
@@ -10,14 +11,38 @@ import { Spinner } from "@/components/ui/spinner";
 
 import { login } from "./actions";
 
-export function LoginForm() {
+export function LoginForm({ forgotPasswordUrl }: { forgotPasswordUrl: string }) {
   const [state, action, pending] = useActionState(login, null);
-  const next = useSearchParams().get("next") ?? "";
+  const params = useSearchParams();
+  const next = params.get("next") ?? "";
+  const verified = params.get("verified") === "1";
+  const invalid = Boolean(state?.error);
 
   return (
     <form action={action} className="flex flex-col gap-4">
       <input type="hidden" name="next" value={next} />
-      <Field data-invalid={Boolean(state?.error)}>
+      {verified && (
+        <p role="status" className="rounded-2xl bg-muted px-4 py-3 text-sm text-pretty">
+          Your email is verified. Sign in to continue.
+        </p>
+      )}
+      <Field data-invalid={invalid}>
+        <FieldLabel htmlFor="email" className="sr-only">
+          Email
+        </FieldLabel>
+        <Input
+          id="email"
+          name="email"
+          type="email"
+          placeholder="Email"
+          autoComplete="email"
+          autoFocus
+          required
+          aria-invalid={invalid}
+          className="h-10"
+        />
+      </Field>
+      <Field data-invalid={invalid}>
         <FieldLabel htmlFor="password" className="sr-only">
           Password
         </FieldLabel>
@@ -27,9 +52,8 @@ export function LoginForm() {
           type="password"
           placeholder="Password"
           autoComplete="current-password"
-          autoFocus
           required
-          aria-invalid={Boolean(state?.error)}
+          aria-invalid={invalid}
           className="h-10"
         />
         <FieldError>{state?.error}</FieldError>
@@ -38,6 +62,14 @@ export function LoginForm() {
         {pending && <Spinner data-icon="inline-start" />}
         Sign in
       </Button>
+      <div className="flex items-center justify-between text-sm text-muted-foreground">
+        <a href={forgotPasswordUrl} className="hover:text-foreground">
+          Forgot password?
+        </a>
+        <Link href="/signup" className="hover:text-foreground">
+          Create an account
+        </Link>
+      </div>
     </form>
   );
 }

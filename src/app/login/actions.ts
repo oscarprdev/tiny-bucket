@@ -3,26 +3,24 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { MIN_PASSWORD_LENGTH, createAuthManager } from "@/lib/auth/manager";
 import { clearFailedLogins, loginRetryAfter, recordFailedLogin } from "@/lib/auth/rate-limit";
 import { endSession, startSession } from "@/lib/auth/session";
-import { MIN_PASSWORD_LENGTH, checkPassword, isAuthConfigured } from "@/lib/auth/token";
 
 export type LoginState = { error: string } | null;
+export type SignUpState = { error: string } | { sent: true } | null;
 
 /** Slows down each wrong guess a little on top of the rate limit. */
 const FAILED_LOGIN_DELAY_MS = 750;
+const MAX_EMAIL_LENGTH = 254;
 const MAX_PASSWORD_LENGTH = 1024;
+const MAX_NAME_LENGTH = 100;
 
 export async function login(_previous: LoginState, formData: FormData): Promise<LoginState> {
-  const password = formData.get("password");
+  const email = text(formData.get("email"), MAX_EMAIL_LENGTH)?.toLowerCase();
+  const password = text(formData.get("password"), MAX_PASSWORD_LENGTH);
   const next = formData.get("next");
-
-  if (typeof password !== "string" || !password) return { error: "Enter your password." };
-  if (!isAuthConfigured()) {
-    return {
-      error: `Sign-in isn't set up yet. Set APP_PASSWORD (${MIN_PASSWORD_LENGTH}+ characters) and SESSION_SECRET (32+ characters) in .env.local.`,
-    };
-  }
+  if (!email || !password) return { error: "Enter your email and password." };
 
   const client = await clientId();
   const retryAfter = loginRetryAfter(client);
@@ -30,15 +28,36 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
     return { error: `Too many attempts. Try again in ${Math.ceil(retryAfter / 60_000)} minutes.` };
   }
 
-  if (password.length > MAX_PASSWORD_LENGTH || !checkPassword(password)) {
-    recordFailedLogin(client);
-    await new Promise((resolve) => setTimeout(resolve, FAILED_LOGIN_DELAY_MS));
-    return { error: "That password isn't right." };
+  const result = await createAuthManager().signIn({ email, password });
+  if (!result.ok) {
+    if (result.code === "invalid_credentials") {
+      recordFailedLogin(client);
+      await new Promise((resolve) => setTimeout(resolve, FAILED_LOGIN_DELAY_MS));
+    }
+    return { error: result.error };
   }
 
   clearFailedLogins(client);
-  await startSession();
+  await startSession(result.data.token);
   redirect(safeNext(next));
+}
+
+export async function signUp(_previous: SignUpState, formData: FormData): Promise<SignUpState> {
+  const name = text(formData.get("name"), MAX_NAME_LENGTH);
+  const email = text(formData.get("email"), MAX_EMAIL_LENGTH)?.toLowerCase();
+  const password = text(formData.get("password"), MAX_PASSWORD_LENGTH);
+  if (!name || !email || !password) return { error: "Fill in your name, email and password." };
+  if (password.length < MIN_PASSWORD_LENGTH)
+    return { error: `Use a password of at least ${MIN_PASSWORD_LENGTH} characters.` };
+
+  const result = await createAuthManager().signUp({ name, email, password });
+  if (!result.ok) return { error: result.error };
+
+  // Auth Manager signs the account in right away only when it doesn't require
+  // email verification (local setups); otherwise the user verifies first.
+  if (!result.data.token) return { sent: true };
+  await startSession(result.data.token);
+  redirect("/files");
 }
 
 export async function logout(): Promise<void> {
@@ -56,6 +75,12 @@ async function clientId(): Promise<string> {
   const list = await headers();
   const forwarded = list.get("x-forwarded-for")?.split(",").at(-1)?.trim();
   return forwarded || list.get("x-real-ip") || "unknown";
+}
+
+function text(value: FormDataEntryValue | null, maxLength: number): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed && trimmed.length <= maxLength ? trimmed : null;
 }
 
 /** Only follow redirects back into the app, never to another site. */

@@ -1,19 +1,23 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth/token";
+import { SESSION_COOKIE } from "@/lib/auth/cookie";
+
+/** Pages anyone can open. */
+const PUBLIC_PATHS = new Set(["/login", "/signup"]);
 
 /**
- * Early redirect to the login page for signed-out visitors. This is only a
- * first gate: pages, Server Actions and route handlers check the session again.
+ * Early redirect to the login page for signed-out visitors. Only the cookie's
+ * presence is checked here: pages, Server Actions and route handlers ask Auth
+ * Manager whether the token behind it is still valid.
  */
 export function proxy(request: NextRequest) {
-  const signedIn = verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value);
+  const hasSession = Boolean(request.cookies.get(SESSION_COOKIE)?.value);
   const { pathname, search } = request.nextUrl;
 
-  if (pathname === "/login") {
-    return signedIn ? NextResponse.redirect(new URL("/files", request.url)) : NextResponse.next();
+  if (PUBLIC_PATHS.has(pathname)) {
+    return hasSession ? NextResponse.redirect(new URL("/files", request.url)) : NextResponse.next();
   }
-  if (signedIn) return NextResponse.next();
+  if (hasSession) return NextResponse.next();
 
   // Optimized images are cached by URL, so keep the optimizer behind the login too.
   if (pathname.startsWith("/_next/image")) return new NextResponse(null, { status: 401 });
