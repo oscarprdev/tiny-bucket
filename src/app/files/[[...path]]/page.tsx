@@ -14,12 +14,12 @@ import { RefreshButton } from "@/components/browser/refresh-button";
 import { buttonVariants } from "@/components/ui/button";
 import { UploadButton } from "@/components/uploads/upload-button";
 import { UploadDropZone } from "@/components/uploads/upload-drop-zone";
-import { requireSession } from "@/lib/auth/session";
 import { createFileToken } from "@/lib/auth/token";
-import { getBucket } from "@/lib/bucket/client";
 import { describeError } from "@/lib/bucket/errors";
 import { fileUrl, folderFromSegments, folderHref, isSafePath } from "@/lib/bucket/paths";
+import type { BucketScope } from "@/lib/bucket/scope";
 import type { BucketFile, Listing } from "@/lib/bucket/types";
+import { requireWorkspace, type Workspace } from "@/lib/bucket/workspace";
 import { fileKind, formatBytes, pluralize } from "@/lib/format";
 
 /** Pages of 1,000 items fetched per folder before showing a notice. */
@@ -36,14 +36,14 @@ export default function FolderPage({ params }: PageProps<"/files/[[...path]]">) 
 }
 
 async function FolderView({ params }: Pick<PageProps<"/files/[[...path]]">, "params">) {
-  await requireSession();
+  const workspace = await requireWorkspace();
   const { path } = await params;
   const folder = folderFromSegments(path);
   if (folder === null || !isSafePath(folder)) notFound();
 
   let listing: Listing;
   try {
-    listing = await listFolder(folder);
+    listing = await listFolder(workspace, folder);
   } catch (error) {
     return (
       <div className="flex flex-col gap-10">
@@ -63,6 +63,7 @@ async function FolderView({ params }: Pick<PageProps<"/files/[[...path]]">, "par
   }
 
   const { folders, files } = listing;
+  const { maxFileBytes } = workspace.quota;
   const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
   const summary = [
     folders.length > 0 && pluralize(folders.length, "folder"),
@@ -73,7 +74,7 @@ async function FolderView({ params }: Pick<PageProps<"/files/[[...path]]">, "par
 
   return (
     <div className="flex flex-col gap-10">
-      <UploadDropZone folder={folder} />
+      <UploadDropZone folder={folder} maxFileBytes={maxFileBytes} />
       <FolderHeader
         folder={folder}
         summary={summary || null}
@@ -81,7 +82,7 @@ async function FolderView({ params }: Pick<PageProps<"/files/[[...path]]">, "par
           <>
             <RefreshButton />
             <NewFolderButton parent={folder} />
-            <UploadButton folder={folder} />
+            <UploadButton folder={folder} maxFileBytes={maxFileBytes} />
           </>
         }
       />
@@ -90,12 +91,12 @@ async function FolderView({ params }: Pick<PageProps<"/files/[[...path]]">, "par
           icon={FolderOpenIcon}
           title="This folder is empty"
           description="Drop files anywhere on this page, or choose them from your computer."
-          action={<UploadButton folder={folder} variant="secondary" label="Choose files" />}
+          action={<UploadButton folder={folder} variant="secondary" label="Choose files" maxFileBytes={maxFileBytes} />}
         />
       ) : (
         <div className="flex flex-col gap-12">
           {folders.length > 0 && <FolderGrid folders={folders} />}
-          {files.length > 0 && <FileGrid files={files.map(withThumbnail)} />}
+          {files.length > 0 && <FileGrid files={files.map((file) => withThumbnail(file, workspace.scope))} />}
           {listing.nextCursor && (
             <p className="text-center text-sm text-muted-foreground">
               Showing the first {(MAX_PAGES * 1000).toLocaleString("en")} items in this folder.
@@ -108,18 +109,17 @@ async function FolderView({ params }: Pick<PageProps<"/files/[[...path]]">, "par
 }
 
 /** Adds a signed thumbnail URL to images so the image optimizer can fetch them. */
-function withThumbnail(file: BucketFile): GridFile {
+function withThumbnail(file: BucketFile, scope: BucketScope): GridFile {
   if (fileKind(file.contentType, file.name) !== "image") return { ...file, thumbnailUrl: null };
   const thumbnailUrl = fileUrl(file.key, {
     version: file.etag.replaceAll('"', ""),
-    token: createFileToken(file.key),
+    token: createFileToken(file.key, scope),
   });
   return { ...file, thumbnailUrl };
 }
 
 /** Lists a folder, following cursors so most folders show in full. */
-async function listFolder(folder: string): Promise<Listing> {
-  const bucket = getBucket();
+async function listFolder({ bucket }: Workspace, folder: string): Promise<Listing> {
   const listing = await bucket.list(folder);
   let cursor = listing.nextCursor;
   for (let page = 1; cursor && page < MAX_PAGES; page += 1) {

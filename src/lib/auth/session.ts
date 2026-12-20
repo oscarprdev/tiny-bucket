@@ -1,6 +1,5 @@
 import "server-only";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import { SESSION_COOKIE, SESSION_MAX_AGE_SECONDS } from "./cookie";
@@ -18,17 +17,6 @@ export const getSession = cache(async (): Promise<AppSession | null> => {
   if (!token) return null;
   return createAuthManager().getSession(token);
 });
-
-export async function isSignedIn(): Promise<boolean> {
-  return (await getSession()) !== null;
-}
-
-/** Sends signed-out visitors to the login page. */
-export async function requireSession(): Promise<AppSession> {
-  const session = await getSession();
-  if (!session) redirect("/login");
-  return session;
-}
 
 export async function startSession(token: string): Promise<void> {
   (await cookies()).set(SESSION_COOKIE, token, {

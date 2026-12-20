@@ -1,32 +1,40 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { isSignedIn } from "@/lib/auth/session";
-import { getBucket, type BucketClient } from "@/lib/bucket/client";
+import type { BucketClient } from "@/lib/bucket/client";
+import { DEMO_LIMITS, DemoQuota, UnlimitedQuota } from "@/lib/bucket/quota";
 import type { Listing } from "@/lib/bucket/types";
+import type { Snapshot } from "@/lib/bucket/usage";
+import { getWorkspace, type Workspace } from "@/lib/bucket/workspace";
 
-import { deleteItem, listFolders, moveItem } from "./actions";
+import { createFolder, deleteItem, listFolders, moveItem } from "./actions";
 
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
-vi.mock("@/lib/auth/session", () => ({ isSignedIn: vi.fn() }));
-vi.mock("@/lib/bucket/client", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/bucket/client")>()),
-  getBucket: vi.fn(),
-}));
+vi.mock("@/lib/bucket/workspace", () => ({ getWorkspace: vi.fn() }));
 
 const bucket = {
   move: vi.fn<BucketClient["move"]>(),
+  createFolder: vi.fn<BucketClient["createFolder"]>(),
   list: vi.fn<BucketClient["list"]>(),
   deleteFile: vi.fn<BucketClient["deleteFile"]>(),
   deleteFolder: vi.fn<BucketClient["deleteFolder"]>(),
 };
 
 beforeEach(() => {
-  vi.mocked(isSignedIn).mockResolvedValue(true);
-  vi.mocked(getBucket).mockReturnValue(bucket as unknown as BucketClient);
+  vi.mocked(getWorkspace).mockResolvedValue(workspace(new UnlimitedQuota()));
   bucket.move.mockResolvedValue({ from: "", to: "", moved: 1 });
+  bucket.createFolder.mockResolvedValue({ path: "", name: "" });
   bucket.deleteFile.mockResolvedValue();
   bucket.deleteFolder.mockResolvedValue(1);
 });
+
+function workspace(quota: Workspace["quota"], scope: Workspace["scope"] = "personal"): Workspace {
+  return { scope, bucket: bucket as unknown as BucketClient, quota };
+}
+
+function demoWorkspace(snapshot: Partial<Snapshot>): Workspace {
+  const full: Snapshot = { files: [], folders: [], complete: true, ...snapshot };
+  return workspace(new DemoQuota(DEMO_LIMITS, async () => full), "demo");
+}
 
 function page(listing: Partial<Listing>): Listing {
   return { folder: "", folders: [], files: [], nextCursor: null, ...listing };
@@ -46,7 +54,7 @@ describe("moveItem", () => {
   });
 
   it("refuses signed-out callers", async () => {
-    vi.mocked(isSignedIn).mockResolvedValue(false);
+    vi.mocked(getWorkspace).mockResolvedValue(null);
     expect(await moveItem("cat.png", "photos")).toEqual(signedOut);
     expect(bucket.move).not.toHaveBeenCalled();
   });
@@ -100,8 +108,38 @@ describe("listFolders", () => {
   });
 
   it("refuses signed-out callers", async () => {
-    vi.mocked(isSignedIn).mockResolvedValue(false);
+    vi.mocked(getWorkspace).mockResolvedValue(null);
     expect(await listFolders()).toEqual(signedOut);
     expect(bucket.list).not.toHaveBeenCalled();
+  });
+});
+
+describe("with the demo account", () => {
+  it("creates its one folder, then points to it instead of making a second", async () => {
+    vi.mocked(getWorkspace).mockResolvedValue(demoWorkspace({}));
+    expect(await createFolder("", "Trip")).toEqual({ ok: true });
+
+    vi.mocked(getWorkspace).mockResolvedValue(demoWorkspace({ folders: ["Trip/"] }));
+    bucket.createFolder.mockClear();
+    expect(await createFolder("", "Other")).toEqual({
+      ok: false,
+      error: "Demo accounts can have 1 folder. Use the one you have or delete it first.",
+    });
+    expect(bucket.createFolder).not.toHaveBeenCalled();
+  });
+
+  it("won't move a file into a new folder when its folder already exists", async () => {
+    vi.mocked(getWorkspace).mockResolvedValue(
+      demoWorkspace({ files: [{ key: "a.txt", size: 10 }], folders: ["Trip/"] }),
+    );
+    expect(await moveItem("a.txt", "Other")).toMatchObject({ ok: false, error: expect.stringMatching(/1 folder/) });
+    expect(bucket.move).not.toHaveBeenCalled();
+
+    expect(await moveItem("a.txt", "Trip")).toEqual({ ok: true });
+  });
+
+  it("still lets it delete when it is at the limit", async () => {
+    vi.mocked(getWorkspace).mockResolvedValue(demoWorkspace({ folders: ["Trip/"] }));
+    expect(await deleteItem("Trip/")).toEqual({ ok: true });
   });
 });

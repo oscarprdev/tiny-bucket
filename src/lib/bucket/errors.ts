@@ -4,7 +4,7 @@ import { BucketError } from "./client";
 /** Turns any failure into a short sentence that can be shown next to the action. */
 export function describeError(error: unknown): string {
   if (!(error instanceof BucketError)) {
-    if (error instanceof Error && error.message.includes("R2_PROXY_")) return error.message;
+    if (error instanceof Error && /\b(R2|DEMO)_PROXY_/.test(error.message)) return error.message;
     return "Something went wrong. Try again.";
   }
   switch (error.code) {

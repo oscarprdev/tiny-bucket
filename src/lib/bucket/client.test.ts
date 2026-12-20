@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BucketClient, BucketError } from "./client";
 
@@ -68,5 +68,52 @@ describe("BucketClient", () => {
   it("reports the proxy as unavailable when it can't be reached", async () => {
     const { client } = setup(() => Promise.reject(new TypeError("fetch failed")));
     await expect(client.stat("a.txt")).rejects.toMatchObject({ status: 503, code: "unavailable" });
+  });
+});
+
+async function loadGetBucket() {
+  vi.resetModules();
+  return (await import("./client")).getBucket;
+}
+
+function configure(env: Record<string, string>) {
+  for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
+}
+
+describe("getBucket", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("connects each scope to its own proxy", async () => {
+    configure({
+      R2_PROXY_URL: "https://mine.test",
+      R2_PROXY_API_KEY: "mine",
+      DEMO_PROXY_URL: "https://demo.test",
+      DEMO_PROXY_API_KEY: "demo",
+    });
+    const getBucket = await loadGetBucket();
+    expect(getBucket("demo")).not.toBe(getBucket("personal"));
+    expect(getBucket("demo")).toBe(getBucket("demo"));
+  });
+
+  it("never falls back to the personal proxy when the demo one isn't set", async () => {
+    configure({
+      R2_PROXY_URL: "https://mine.test",
+      R2_PROXY_API_KEY: "mine",
+      DEMO_PROXY_URL: "",
+      DEMO_PROXY_API_KEY: "",
+    });
+    const getBucket = await loadGetBucket();
+    expect(() => getBucket("demo")).toThrow(/DEMO_PROXY_URL/);
+  });
+
+  it("refuses a demo proxy that is really the personal one", async () => {
+    configure({
+      R2_PROXY_URL: "https://mine.test",
+      R2_PROXY_API_KEY: "mine",
+      DEMO_PROXY_URL: "https://MINE.test/",
+      DEMO_PROXY_API_KEY: "demo",
+    });
+    const getBucket = await loadGetBucket();
+    expect(() => getBucket("demo")).toThrow(/demo-bucket proxy/);
   });
 });

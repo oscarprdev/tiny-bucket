@@ -1,25 +1,35 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { isSignedIn } from "@/lib/auth/session";
 import { createFileToken } from "@/lib/auth/token";
-import { BucketError, getBucket, type BucketClient } from "@/lib/bucket/client";
+import { BucketError, type BucketClient } from "@/lib/bucket/client";
+import { DEMO_LIMITS, DemoQuota, UnlimitedQuota } from "@/lib/bucket/quota";
+import { getWorkspace, workspaceFor, type Workspace } from "@/lib/bucket/workspace";
 
-import { GET } from "./route";
+import { GET, PUT } from "./route";
 
-vi.mock("@/lib/auth/session", () => ({ isSignedIn: vi.fn() }));
-vi.mock("@/lib/bucket/client", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/bucket/client")>()),
-  getBucket: vi.fn(),
-}));
+vi.mock("@/lib/bucket/workspace", () => ({ getWorkspace: vi.fn(), workspaceFor: vi.fn() }));
 
 const download = vi.fn<BucketClient["download"]>();
+const upload = vi.fn<BucketClient["upload"]>();
+const demoFiles = vi.fn<() => { key: string; size: number }[]>();
+
+function workspace(scope: Workspace["scope"]): Workspace {
+  const bucket = { download, upload } as unknown as BucketClient;
+  const quota =
+    scope === "demo"
+      ? new DemoQuota(DEMO_LIMITS, async () => ({ files: demoFiles(), folders: [], complete: true }))
+      : new UnlimitedQuota();
+  return { scope, bucket, quota };
+}
 
 beforeEach(() => {
   vi.stubEnv("APP_PASSWORD", "correct horse battery");
   vi.stubEnv("SESSION_SECRET", "s".repeat(32));
-  vi.mocked(isSignedIn).mockResolvedValue(true);
-  vi.mocked(getBucket).mockReturnValue({ download } as unknown as BucketClient);
+  vi.mocked(getWorkspace).mockResolvedValue(workspace("personal"));
+  vi.mocked(workspaceFor).mockImplementation(workspace);
+  demoFiles.mockReturnValue([]);
+  upload.mockResolvedValue({ key: "a.txt" } as Awaited<ReturnType<BucketClient["upload"]>>);
   download.mockResolvedValue(new Response("hello", { headers: { "content-type": "text/plain" } }));
 });
 
@@ -36,15 +46,15 @@ describe("GET /api/files/[...key]", () => {
   });
 
   it("refuses signed-out visitors without reaching the bucket", async () => {
-    vi.mocked(isSignedIn).mockResolvedValue(false);
+    vi.mocked(getWorkspace).mockResolvedValue(null);
     const response = await get("notes.txt");
     expect(response.status).toBe(401);
     expect(download).not.toHaveBeenCalled();
   });
 
   it("accepts a file token for that file only", async () => {
-    vi.mocked(isSignedIn).mockResolvedValue(false);
-    const token = createFileToken("photos/cat.png");
+    vi.mocked(getWorkspace).mockResolvedValue(null);
+    const token = createFileToken("photos/cat.png", "personal");
     expect((await get("photos/cat.png", `?t=${token}`)).status).toBe(200);
     expect((await get("photos/dog.png", `?t=${token}`)).status).toBe(401);
   });
@@ -72,7 +82,7 @@ describe("GET /api/files/[...key]", () => {
   });
 
   it("keeps thumbnails fetched with a token cached for a day at most", async () => {
-    const token = createFileToken("cat.png");
+    const token = createFileToken("cat.png", "personal");
     const response = await get("cat.png", `?v=etag&t=${token}`);
     expect(response.headers.get("cache-control")).toBe("private, max-age=86400");
   });
@@ -82,5 +92,62 @@ describe("GET /api/files/[...key]", () => {
     const response = await get("gone.txt");
     expect(response.status).toBe(404);
     expect(await response.text()).toMatch(/no longer exists/);
+  });
+});
+
+describe("buckets", () => {
+  it("opens a file from the bucket named in its token", async () => {
+    vi.mocked(getWorkspace).mockResolvedValue(null);
+    const token = createFileToken("cat.png", "demo");
+    await get("cat.png", `?t=${token}`);
+    expect(workspaceFor).toHaveBeenCalledWith("demo");
+  });
+
+  it("never lets a thumbnail token open another bucket", async () => {
+    vi.mocked(getWorkspace).mockResolvedValue(null);
+    const token = createFileToken("cat.png", "demo");
+    const forged = token.replace(/^demo/, "personal");
+    expect((await get("cat.png", `?t=${forged}`)).status).toBe(401);
+    expect(workspaceFor).not.toHaveBeenCalledWith("personal");
+  });
+});
+
+function put(key: string, size: number) {
+  const request = new NextRequest(`http://localhost/api/files/${key}`, {
+    method: "PUT",
+    headers: { "content-length": String(size), "content-type": "text/plain" },
+    body: "x".repeat(size),
+  });
+  return PUT(request, { params: Promise.resolve({ key: key.split("/") }) });
+}
+
+describe("PUT /api/files/[...key]", () => {
+  it("refuses signed-out visitors", async () => {
+    vi.mocked(getWorkspace).mockResolvedValue(null);
+    expect((await put("a.txt", 3)).status).toBe(401);
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it("uploads without limits for the owner", async () => {
+    expect((await put("a.txt", 3 * 1024 * 1024)).status).toBe(201);
+  });
+
+  it("turns a demo upload over the size limit away with a clear message", async () => {
+    vi.mocked(getWorkspace).mockResolvedValue(workspace("demo"));
+    const response = await put("big.txt", 3 * 1024 * 1024);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({
+      error: "That file is 3 MB. Demo accounts can store up to 2 MB in total.",
+      code: "demo_limit",
+    });
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it("turns away a sixth demo file", async () => {
+    vi.mocked(getWorkspace).mockResolvedValue(workspace("demo"));
+    demoFiles.mockReturnValue(Array.from({ length: 5 }, (_, index) => ({ key: `f${index}.txt`, size: 1 })));
+    const response = await put("six.txt", 1);
+    expect(response.status).toBe(403);
+    expect((await response.json()).error).toBe("Demo accounts can keep up to 5 files. Delete one to add another.");
   });
 });

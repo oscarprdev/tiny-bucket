@@ -1,5 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
+import { isBucketScope, type BucketScope } from "@/lib/bucket/scope";
+
 /*
  * Signed per-file tokens for thumbnails. The image optimizer fetches files
  * without cookies, so a short-lived token in the URL stands in for the session.
@@ -21,24 +23,27 @@ export function isSigningConfigured(): boolean {
 }
 
 /**
- * A token that grants read access to one file for a day or two. The expiry is
- * rounded to the day so URLs, and the optimizer's cache, stay stable.
+ * A token that grants read access to one file in one bucket for a day or two.
+ * The scope is signed in, so a thumbnail of the demo bucket can never open a
+ * file in the personal one. The expiry is rounded to the day so URLs, and the
+ * optimizer's cache, stay stable.
  */
-export function createFileToken(key: string, now = Date.now()): string {
+export function createFileToken(key: string, scope: BucketScope, now = Date.now()): string {
   const signing = signingKey();
   if (!signing) return "";
   const expiresAt = (Math.floor(now / DAY_MS) + 2) * DAY_MS;
-  return `${expiresAt}.${sign(signing, `file:${expiresAt}:${key}`)}`;
+  return `${scope}.${expiresAt}.${sign(signing, `file:${scope}:${expiresAt}:${key}`)}`;
 }
 
-export function verifyFileToken(key: string, token: string | null | undefined, now = Date.now()): boolean {
+/** The bucket the token opens `key` in, or null when it's missing, expired or forged. */
+export function verifyFileToken(key: string, token: string | null | undefined, now = Date.now()): BucketScope | null {
   const signing = signingKey();
-  if (!signing || !token) return false;
-  const [expiresAt, signature, ...rest] = token.split(".");
-  if (!expiresAt || !signature || rest.length > 0 || !(Number(expiresAt) > now)) return false;
-  const expected = Buffer.from(sign(signing, `file:${expiresAt}:${key}`));
+  if (!signing || !token) return null;
+  const [scope, expiresAt, signature, ...rest] = token.split(".");
+  if (!isBucketScope(scope) || !expiresAt || !signature || rest.length > 0 || !(Number(expiresAt) > now)) return null;
+  const expected = Buffer.from(sign(signing, `file:${scope}:${expiresAt}:${key}`));
   const actual = Buffer.from(signature);
-  return expected.length === actual.length && timingSafeEqual(expected, actual);
+  return expected.length === actual.length && timingSafeEqual(expected, actual) ? scope : null;
 }
 
 function sign(key: Buffer, message: string): string {

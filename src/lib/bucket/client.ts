@@ -1,5 +1,6 @@
 import "server-only";
 import { encodePath } from "./paths";
+import type { BucketScope } from "./scope";
 import type { BucketFile, BucketFolder, Listing, MoveResult } from "./types";
 
 /** Error codes returned by the proxy, plus "unavailable" when it can't be reached. */
@@ -202,16 +203,42 @@ function toFile(file: ApiFile): BucketFile {
   };
 }
 
-let bucket: BucketClient | undefined;
+/** The environment variables that point each scope at its own proxy. */
+const PROXY_ENV = {
+  personal: { url: "R2_PROXY_URL", apiKey: "R2_PROXY_API_KEY" },
+  demo: { url: "DEMO_PROXY_URL", apiKey: "DEMO_PROXY_API_KEY" },
+} as const satisfies Record<BucketScope, { url: string; apiKey: string }>;
 
-/** The app-wide client, configured from R2_PROXY_URL and R2_PROXY_API_KEY. */
-export function getBucket(): BucketClient {
-  if (bucket) return bucket;
-  const baseUrl = process.env.R2_PROXY_URL;
-  const apiKey = process.env.R2_PROXY_API_KEY;
+const buckets = new Map<BucketScope, BucketClient>();
+
+/**
+ * The client for one scope. The demo account has its own proxy, serving the
+ * demo-bucket, so it never shares a connection, key or bucket with the owner.
+ * There is no default scope on purpose: every caller has to say which one.
+ */
+export function getBucket(scope: BucketScope): BucketClient {
+  const cached = buckets.get(scope);
+  if (cached) return cached;
+
+  const names = PROXY_ENV[scope];
+  const baseUrl = process.env[names.url];
+  const apiKey = process.env[names.apiKey];
   if (!baseUrl || !apiKey) {
-    throw new Error("Set R2_PROXY_URL and R2_PROXY_API_KEY in .env.local to connect to your bucket.");
+    throw new Error(`Set ${names.url} and ${names.apiKey} in .env.local to connect to the ${scope} bucket.`);
   }
-  bucket = new BucketClient({ baseUrl, apiKey });
-  return bucket;
+  if (scope === "demo" && sameProxy(baseUrl, process.env[PROXY_ENV.personal.url])) {
+    throw new Error(`${names.url} must be the demo-bucket proxy, not the one for your own bucket.`);
+  }
+
+  const client = new BucketClient({ baseUrl, apiKey });
+  buckets.set(scope, client);
+  return client;
+}
+
+function normalizeUrl(url: string): string {
+  return url.trim().replace(/\/+$/, "").toLowerCase();
+}
+
+function sameProxy(a: string, b: string | undefined): boolean {
+  return b !== undefined && normalizeUrl(a) === normalizeUrl(b);
 }

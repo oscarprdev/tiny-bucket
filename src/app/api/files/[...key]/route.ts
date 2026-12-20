@@ -1,10 +1,10 @@
 import type { NextRequest } from "next/server";
 
-import { isSignedIn } from "@/lib/auth/session";
 import { verifyFileToken } from "@/lib/auth/token";
-import { BucketError, getBucket } from "@/lib/bucket/client";
+import { BucketError } from "@/lib/bucket/client";
 import { describeError } from "@/lib/bucket/errors";
 import { baseName, isSafePath } from "@/lib/bucket/paths";
+import { getWorkspace, workspaceFor, type Workspace } from "@/lib/bucket/workspace";
 import type { UploadErrorBody } from "@/lib/upload";
 
 const passthroughHeaders = [
@@ -36,13 +36,19 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[.
   if (!isSafePath(path)) return new Response("Not found.", { status: 404 });
 
   // The image optimizer fetches thumbnails without cookies, so a signed
-  // per-file token (?t=) is accepted as well as the session.
-  if (!verifyFileToken(path, search.get("t")) && !(await isSignedIn())) {
-    return new Response("Sign in to view this file.", { status: 401 });
+  // per-file token (?t=) is accepted as well as the session. The token says
+  // which bucket the file is in; otherwise the signed-in account's own is used.
+  const tokenScope = verifyFileToken(path, search.get("t"));
+  let workspace: Workspace | null;
+  try {
+    workspace = tokenScope ? workspaceFor(tokenScope) : await getWorkspace();
+  } catch (error) {
+    return new Response(describeError(error), { status: 503 });
   }
+  if (!workspace) return new Response("Sign in to view this file.", { status: 401 });
 
   try {
-    const upstream = await getBucket().download(path, {
+    const upstream = await workspace.bucket.download(path, {
       range: request.headers.get("range"),
       ifNoneMatch: request.headers.get("if-none-match"),
       download: search.get("download") === "1",
@@ -86,7 +92,13 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[.
  * `?overwrite=1` replaces an existing file; otherwise a 409 is returned.
  */
 export async function PUT(request: NextRequest, ctx: RouteContext<"/api/files/[...key]">) {
-  if (!(await isSignedIn())) {
+  let workspace: Workspace | null;
+  try {
+    workspace = await getWorkspace();
+  } catch (error) {
+    return uploadError(503, "unavailable", describeError(error));
+  }
+  if (!workspace) {
     return uploadError(401, "unauthorized", "You've been signed out. Refresh the page to sign in again.");
   }
   const { key } = await ctx.params;
@@ -97,13 +109,20 @@ export async function PUT(request: NextRequest, ctx: RouteContext<"/api/files/[.
   const body = request.body ?? new ReadableStream<Uint8Array>({ start: (controller) => controller.close() });
   const contentLength = request.headers.get("content-length");
 
+  const knownLength = contentLength && /^\d+$/.test(contentLength) ? contentLength : null;
+  const size = knownLength === null ? null : Number(knownLength);
+
   try {
-    const file = await getBucket().upload(path, body, {
-      contentType: request.headers.get("content-type")?.slice(0, 255),
-      contentLength: contentLength && /^\d+$/.test(contentLength) ? contentLength : null,
-      overwrite: request.nextUrl.searchParams.get("overwrite") === "1",
-    });
-    return Response.json(file, { status: 201 });
+    // The demo account's limits are checked before any of the body is sent on.
+    const guarded = await workspace.quota.guard({ type: "upload", key: path, size }, () =>
+      workspace.bucket.upload(path, body, {
+        contentType: request.headers.get("content-type")?.slice(0, 255),
+        contentLength: knownLength,
+        overwrite: request.nextUrl.searchParams.get("overwrite") === "1",
+      }),
+    );
+    if (!guarded.ok) return uploadError(403, "demo_limit", guarded.error);
+    return Response.json(guarded.value, { status: 201 });
   } catch (error) {
     const { status, code } = error instanceof BucketError ? error : { status: 500, code: "internal" };
     return uploadError(status, code, describeError(error));
