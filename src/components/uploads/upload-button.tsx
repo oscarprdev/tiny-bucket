@@ -12,10 +12,12 @@ type UploadButtonProps = {
   folder: string;
   variant?: "default" | "secondary";
   label?: string;
+  /** The biggest file the account may upload, when it has a limit. */
+  maxFileBytes?: number | null;
 };
 
 /** Opens the file picker and uploads the chosen files into `folder`. */
-export function UploadButton({ folder, variant = "default", label = "Upload" }: UploadButtonProps) {
+export function UploadButton({ folder, variant = "default", label = "Upload", maxFileBytes }: UploadButtonProps) {
   const { upload } = useUploads();
   const input = useRef<HTMLInputElement>(null);
 
@@ -34,7 +36,7 @@ export function UploadButton({ folder, variant = "default", label = "Upload" }: 
         onChange={(event) => {
           const files = Array.from(event.target.files ?? []);
           event.target.value = "";
-          if (files.length) upload(files, folder);
+          if (files.length) upload(files, folder, { maxFileBytes });
         }}
       />
     </>

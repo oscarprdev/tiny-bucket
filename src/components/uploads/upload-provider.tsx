@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { createContext, use, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { joinPath } from "@/lib/bucket/paths";
+import { fileTooLargeMessage } from "@/lib/bucket/quota";
 import { uploadFile } from "@/lib/upload";
 
 import { UploadTray } from "./upload-tray";
@@ -11,7 +12,8 @@ import { UploadTray } from "./upload-tray";
 /** Files uploaded at the same time. */
 const CONCURRENCY = 3;
 
-export type UploadStatus = "queued" | "uploading" | "done" | "failed" | "conflict";
+/** "rejected" files were never sent: they can't be uploaded, so there is nothing to retry. */
+export type UploadStatus = "queued" | "uploading" | "done" | "failed" | "conflict" | "rejected";
 
 export type UploadItem = {
   id: string;
@@ -24,8 +26,8 @@ export type UploadItem = {
 };
 
 type UploadContextValue = {
-  /** Queues files for upload into a folder ("" for the root). */
-  upload: (files: File[], folder: string) => void;
+  /** Queues files for upload into a folder ("" for the root). Files over `maxFileBytes` are turned down right away. */
+  upload: (files: File[], folder: string, options?: { maxFileBytes?: number | null }) => void;
 };
 
 const UploadContext = createContext<UploadContextValue | null>(null);
@@ -93,15 +95,19 @@ export function UploadProvider({ children }: { children: ReactNode }) {
     pump();
   }
 
-  function upload(selected: File[], folder: string) {
+  function upload(selected: File[], folder: string, { maxFileBytes }: { maxFileBytes?: number | null } = {}) {
     const added = selected.map((file): UploadItem => {
       const id = crypto.randomUUID();
       const key = joinPath(folder, file.name);
+      const item = { id, key, name: file.name, size: file.size, loaded: 0 };
+      if (maxFileBytes != null && file.size > maxFileBytes) {
+        return { ...item, status: "rejected", error: fileTooLargeMessage(file.size, { maxBytes: maxFileBytes }) };
+      }
       files.current.set(id, { file, key, overwrite: false });
-      return { id, key, name: file.name, size: file.size, loaded: 0, status: "queued" };
+      return { ...item, status: "queued" };
     });
     setItems((current) => [...current, ...added]);
-    for (const item of added) enqueue(item.id);
+    for (const item of added) if (item.status === "queued") enqueue(item.id);
   }
 
   function replace(id: string) {

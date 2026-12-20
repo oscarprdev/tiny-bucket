@@ -10,7 +10,7 @@ import { folderName } from "@/lib/bucket/paths";
 import { useUploads } from "./upload-provider";
 
 /** Lets you drop files anywhere on the page to upload them into `folder`. */
-export function UploadDropZone({ folder }: { folder: string }) {
+export function UploadDropZone({ folder, maxFileBytes }: { folder: string; maxFileBytes?: number | null }) {
   const { upload } = useUploads();
   const [dragging, setDragging] = useState(false);
 
@@ -39,7 +39,7 @@ export function UploadDropZone({ folder }: { folder: string }) {
       setDragging(false);
       const { files, skippedFolders } = collectFiles(event.dataTransfer);
       if (skippedFolders) toast("Folders can't be dropped yet. Open them and drop the files inside instead.");
-      if (files.length) upload(files, folder);
+      if (files.length) upload(files, folder, { maxFileBytes });
     }
 
     window.addEventListener("dragenter", onEnter);
@@ -52,7 +52,7 @@ export function UploadDropZone({ folder }: { folder: string }) {
       window.removeEventListener("dragleave", onLeave);
       window.removeEventListener("drop", onDrop);
     };
-  }, [folder, upload]);
+  }, [folder, maxFileBytes, upload]);
 
   if (!dragging) return null;
 

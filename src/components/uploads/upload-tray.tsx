@@ -20,7 +20,9 @@ export function UploadTray({ items, onReplace, onRetry, onDismiss }: UploadTrayP
   if (items.length === 0) return null;
 
   const remaining = items.filter((item) => item.status === "queued" || item.status === "uploading").length;
-  const needAttention = items.filter((item) => item.status === "failed" || item.status === "conflict").length;
+  const needAttention = items.filter(
+    (item) => item.status === "failed" || item.status === "conflict" || item.status === "rejected",
+  ).length;
   const busy = remaining > 0;
 
   let title = `Uploading ${pluralize(remaining, "file")}`;
@@ -56,7 +58,7 @@ export function UploadTray({ items, onReplace, onRetry, onDismiss }: UploadTrayP
               <UploadState item={item} onReplace={onReplace} onRetry={onRetry} />
             </div>
             {item.status === "uploading" && <ProgressLine value={item.size ? item.loaded / item.size : 1} />}
-            {(item.status === "failed" || item.status === "conflict") && (
+            {(item.status === "failed" || item.status === "conflict" || item.status === "rejected") && (
               <p className="text-xs text-pretty text-destructive">{item.error}</p>
             )}
           </li>
@@ -105,6 +107,8 @@ function UploadState({
           Retry
         </Button>
       );
+    case "rejected":
+      return <span className="shrink-0 text-xs text-muted-foreground">Not uploaded</span>;
   }
 }
 
