@@ -7,7 +7,8 @@ import { MIN_PASSWORD_LENGTH, createAuthManager } from "@/lib/auth/manager";
 import { clearFailedLogins, loginRetryAfter, recordFailedLogin } from "@/lib/auth/rate-limit";
 import { endSession, startSession } from "@/lib/auth/session";
 
-export type LoginState = { error: string } | null;
+/** `email` is what was typed, so the form can keep it after a failed attempt. */
+export type LoginState = { error: string; email?: string } | null;
 export type SignUpState = { error: string } | { sent: true } | null;
 
 /** Slows down each wrong guess a little on top of the rate limit. */
@@ -20,12 +21,12 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
   const email = text(formData.get("email"), MAX_EMAIL_LENGTH)?.toLowerCase();
   const password = text(formData.get("password"), MAX_PASSWORD_LENGTH);
   const next = formData.get("next");
-  if (!email || !password) return { error: "Enter your email and password." };
+  if (!email || !password) return { error: "Enter your email and password.", email: email ?? undefined };
 
   const client = await clientId();
   const retryAfter = loginRetryAfter(client);
   if (retryAfter > 0) {
-    return { error: `Too many attempts. Try again in ${Math.ceil(retryAfter / 60_000)} minutes.` };
+    return { error: `Too many attempts. Try again in ${Math.ceil(retryAfter / 60_000)} minutes.`, email };
   }
 
   const result = await createAuthManager().signIn({ email, password });
@@ -34,7 +35,7 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
       recordFailedLogin(client);
       await new Promise((resolve) => setTimeout(resolve, FAILED_LOGIN_DELAY_MS));
     }
-    return { error: result.error };
+    return { error: result.error, email };
   }
 
   clearFailedLogins(client);

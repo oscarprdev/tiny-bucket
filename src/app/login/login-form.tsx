@@ -30,6 +30,7 @@ export function LoginForm({ forgotPasswordUrl }: { forgotPasswordUrl: string }) 
         <FieldLabel htmlFor="email" className="sr-only">
           Email
         </FieldLabel>
+        {/* React resets the form after each attempt; the typed email comes back from the action. */}
         <Input
           id="email"
           name="email"
@@ -38,6 +39,7 @@ export function LoginForm({ forgotPasswordUrl }: { forgotPasswordUrl: string }) 
           autoComplete="email"
           autoFocus
           required
+          defaultValue={state?.email ?? ""}
           aria-invalid={invalid}
           className="h-10"
         />
