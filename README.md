@@ -8,6 +8,7 @@ A calm web UI to upload, organize and view the files in your Cloudflare R2 bucke
 - See changes made outside the app (R2 dashboard, other services) with Refresh, or by coming back to the tab
 - Preview images, video, audio, PDFs and text files, and step through a folder with the arrow keys
 - Download files and copy their public link when the proxy allows public access
+- Sign in with the same account as the other apps, through [Auth Manager](https://github.com/oscarprdev/auth-manager)
 
 Built with Next.js 16 (App Router, Cache Components, React Compiler), Tailwind CSS v4 and shadcn/ui on Base UI.
 
@@ -20,7 +21,9 @@ Built with Next.js 16 (App Router, Cache Components, React Compiler), Tailwind C
    cp .env.example .env.local
    # R2_PROXY_URL      where the proxy listens, e.g. http://localhost:8080
    # R2_PROXY_API_KEY  the key you added to the proxy's API_KEYS
-   # APP_PASSWORD      the password you sign in with, 12+ characters
+   # AUTH_URL          Auth Manager, defaults to https://tiny-auth-manager.vercel.app
+   # AUTH_APP_ID       this app's slug in Auth Manager, defaults to tiny-bucket
+   # APP_URL           this app's public URL, a registered origin of the app in Auth Manager
    # SESSION_SECRET    32+ random characters: openssl rand -base64 32
    ```
 
@@ -35,11 +38,11 @@ Built with Next.js 16 (App Router, Cache Components, React Compiler), Tailwind C
 
 ## Security
 
-Tiny Bucket is for one person: a single password (`APP_PASSWORD`, 12+ characters) unlocks everything. Signing in sets a 7-day HttpOnly cookie signed with `SESSION_SECRET`. Sessions can't be revoked one by one: changing either variable signs out every browser.
+Accounts live in [Auth Manager](https://tiny-auth-manager.vercel.app), the Better Auth server shared by all the apps. The login page posts the email and password to it from a Server Action, keeps the bearer token it returns in a 30-day HttpOnly cookie on this domain, and every request asks Auth Manager whether that token is still valid. Sign out ends the session there too, and admins can end any session from Auth Manager's dashboard. New accounts verify their email before they can sign in, and forgotten passwords go through Auth Manager's hosted page.
 
-- **Sign-in:** after 5 wrong passwords from one client, or 25 from all clients, sign-in pauses for 15 minutes. Counts are kept in memory, so this assumes a single running instance.
+- **Sign-in:** after 5 wrong passwords from one client, or 25 from all clients, sign-in pauses for 15 minutes on top of Auth Manager's own rate limit. Counts are kept in memory, so this assumes a single running instance.
 - **Access checks:** `src/proxy.ts` sends signed-out visitors to `/login` and keeps the image optimizer behind the login. The folder page, every Server Action and the `/api/files` route handlers check the session again. Proxy skips `/api` on purpose, because it would buffer upload bodies.
-- **Thumbnails:** the image optimizer fetches files without cookies, so thumbnails use a per-file signed token that expires within two days.
+- **Thumbnails:** the image optimizer fetches files without cookies, so thumbnails use a per-file token signed with `SESSION_SECRET` that expires within two days.
 - **Inputs:** every file key and folder path is checked before it reaches the proxy. `.`, `..`, empty segments and control characters are rejected, and proxy redirects are never followed.
 - **Served files:** files are sent with `Content-Security-Policy: sandbox` (PDFs excepted, so they can render), `nosniff`, and only this app may frame them. HTML, SVG, XML and JavaScript files always download instead of opening.
 - **Pages:** other sites can't frame the app, `Referrer-Policy: no-referrer` keeps paths and signed URLs out of Referer headers, and HSTS is sent in production.
@@ -55,43 +58,49 @@ When you deploy it:
 
 ```
 Browser ──> Next.js (this app) ──> my-r2-bucket proxy ──> R2
+                 └──> Auth Manager (sign in, sessions)
 ```
 
-| Operation                           | Where                                                                           |
-| ----------------------------------- | ------------------------------------------------------------------------------- |
-| List a folder                       | Server Component in `src/app/files/[[...path]]/page.tsx`                        |
-| Upload                              | `PUT /api/files/[...key]`, streamed to the proxy as it arrives                  |
-| View and download                   | `GET /api/files/[...key]`, passes Range and ETag through                        |
-| Create folder, rename, move, delete | Server Actions in `src/app/files/actions.ts`                                    |
-| Sign in and out                     | `src/app/login/`, sessions in `src/lib/auth/`, early redirect in `src/proxy.ts` |
+| Operation                           | Where                                                                                                                            |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| List a folder                       | Server Component in `src/app/files/[[...path]]/page.tsx`                                                                         |
+| Upload                              | `PUT /api/files/[...key]`, streamed to the proxy as it arrives                                                                   |
+| View and download                   | `GET /api/files/[...key]`, passes Range and ETag through                                                                         |
+| Create folder, rename, move, delete | Server Actions in `src/app/files/actions.ts`                                                                                     |
+| Sign in, sign up and out            | `src/app/login/`, `src/app/signup/`, Auth Manager client and session checks in `src/lib/auth/`, early redirect in `src/proxy.ts` |
 
 ```
 src/proxy.ts              redirects signed-out visitors to /login
-src/app/login/            login page and sign in/out actions
+src/app/login/            login page and sign in, sign up and sign out actions
+src/app/signup/           create an account (verified by email through Auth Manager)
 src/app/files/            folder page, layout (top bar, upload queue), Server Actions
 src/app/api/files/        file streaming and upload route handler
 src/components/browser/   header, folder and file grids, item menus, dialogs
 src/components/uploads/   upload queue, drop zone, progress tray
 src/components/viewer/    file viewer and previews
 src/components/ui/        shadcn/ui components (Base UI)
-src/lib/auth/             signed session and thumbnail tokens, session checks
+src/lib/auth/             Auth Manager client, session cookie and checks, thumbnail tokens, rate limit
 src/lib/bucket/           server-only proxy client, error messages, shared path helpers
 ```
 
 ## Scripts
 
-| Command          | What it does                                                 |
-| ---------------- | ------------------------------------------------------------ |
-| `pnpm dev`       | Start the dev server                                         |
-| `pnpm build`     | Production build (also type checks)                          |
-| `pnpm typecheck` | Generate route types and run TypeScript 7                    |
-| `pnpm lint`      | oxlint, including type-aware rules. Warnings fail it         |
-| `pnpm format`    | Format with oxfmt (`format:check` only checks)               |
-| `pnpm test`      | Unit tests with Vitest (`test:watch` to re-run on save)      |
-| `pnpm test:e2e`  | Playwright tests on a production build, against a fake proxy |
+| Command          | What it does                                                                |
+| ---------------- | --------------------------------------------------------------------------- |
+| `pnpm dev`       | Start the dev server                                                        |
+| `pnpm build`     | Production build (also type checks)                                         |
+| `pnpm typecheck` | Generate route types and run TypeScript 7                                   |
+| `pnpm lint`      | oxlint, including type-aware rules. Warnings fail it                        |
+| `pnpm format`    | Format with oxfmt (`format:check` only checks)                              |
+| `pnpm test`      | Unit tests with Vitest (`test:watch` to re-run on save)                     |
+| `pnpm test:e2e`  | Playwright tests on a production build, against fake proxy and Auth Manager |
 
 ## Checks
 
 - **Before each commit:** lefthook checks the formatting of staged files, runs oxlint and runs the unit tests. commitlint requires a [Conventional Commit](https://www.conventionalcommits.org) message. The hooks install with `pnpm install`.
 - **On GitHub:** [CI](.github/workflows/ci.yml) runs format, lint, types, unit tests and the build, plus the end-to-end tests, on every push to `main` and every pull request.
-- **End-to-end tests** need no R2 account: `e2e/fake-proxy.ts` is an in-memory copy of the my-r2-bucket API. To run them locally once, install Chromium with `pnpm exec playwright install chromium`.
+- **End-to-end tests** need no R2 account and no Auth Manager: `e2e/fake-proxy.ts` is an in-memory copy of the my-r2-bucket API and `e2e/fake-auth.ts` answers the Better Auth endpoints the app calls. To run them locally once, install Chromium with `pnpm exec playwright install chromium`.
+
+## Deploying
+
+The app runs at https://tiny-bucket.vercel.app, deployed from `main` by Vercel. Set `R2_PROXY_URL`, `R2_PROXY_API_KEY` and `SESSION_SECRET` in the project's environment variables; `AUTH_URL` and `AUTH_APP_ID` default to the deployed Auth Manager and `tiny-bucket`, and `APP_URL` is taken from Vercel's production URL. The app's origin must be registered in Auth Manager under **Apps**.

@@ -18,17 +18,18 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 # tiny-bucket
 
-Next.js UI for a Cloudflare R2 bucket. All bucket access goes through the my-r2-bucket Go proxy (https://github.com/oscarprdev/my-r2-bucket) via `src/lib/bucket/client.ts`.
+Next.js UI for a Cloudflare R2 bucket. All bucket access goes through the my-r2-bucket Go proxy (https://github.com/oscarprdev/my-r2-bucket) via `src/lib/bucket/client.ts`. Users sign in through Auth Manager (https://tiny-auth-manager.vercel.app, repo `auth-manager`) via `src/lib/auth/manager.ts`: a Server Action posts the credentials, the bearer token comes back in an HttpOnly cookie, and `getSession()` forwards it on every request.
 
 ## Rules
 
 - Never start the dev server or test features yourself. Verify with `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build`. The user tests features manually, and the end-to-end tests (`pnpm test:e2e`) run on GitHub Actions.
 - Lint is oxlint (`.oxlintrc.json`) and formatting is oxfmt (`.oxfmtrc.json`). Turn a rule off only with a reason next to it.
-- Unit tests are Vitest, next to the code as `*.test.ts`. Add or update them when you change the main features: paths, the move folder search, auth tokens, the rate limit, the bucket client, the file route and the file actions.
+- Unit tests are Vitest, next to the code as `*.test.ts`. Add or update them when you change the main features: paths, the move folder search, the Auth Manager client, thumbnail tokens, the rate limit, the bucket client, the file route and the file actions. End-to-end tests run against `e2e/fake-proxy.ts` and `e2e/fake-auth.ts`; keep both in step with the real APIs.
 - Git hooks (lefthook) block commits unless formatting, lint and unit tests pass. Never skip them with `--no-verify`.
 - The proxy API key is server-only. Bucket calls happen in Server Components, Server Actions or route handlers, never in client code.
 - Server Actions are public endpoints: check the session (`isSignedIn` from `src/lib/auth/session.ts`), validate every argument, and return `ActionResult` instead of throwing.
-- Every page, Server Action and route handler that touches the bucket checks the session itself. `src/proxy.ts` is only an early redirect and skips `/api` so uploads aren't buffered.
+- Every page, Server Action and route handler that touches the bucket checks the session itself. `src/proxy.ts` only checks that the session cookie exists, redirects and skips `/api` so uploads aren't buffered. Public pages are `/login` and `/signup`.
+- Auth Manager is the only source of accounts: never add local passwords or users. Talk to it through the `AuthProvider` interface so a fake can stand in for it in tests.
 - UI: shadcn/ui on Base UI (`src/components/ui`), Hugeicons, Tailwind defaults. Separate with spacing and fills, not borders. Keep buttons few and wording short and plain. The `tiny-bucket-ui` skill has the palette, components and wording rules.
 - Abstract swappable implementations with the Strategy pattern: common interface, one class per provider, constructor injection.
 - Commit by work unit with Conventional Commit messages.
