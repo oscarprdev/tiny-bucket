@@ -3,9 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BucketClient, BucketError } from "./client";
 import { BucketRoot } from "./root";
 
-function setup(response: Response | (() => Promise<Response>), root?: BucketRoot) {
+function setup(response: Response | (() => Promise<Response>), root?: BucketRoot, publicBaseUrl?: string) {
   const fetch = vi.fn<typeof globalThis.fetch>(typeof response === "function" ? response : async () => response);
-  const client = new BucketClient({ baseUrl: "https://proxy.test/", apiKey: "secret-key", root, fetch });
+  const client = new BucketClient({ baseUrl: "https://proxy.test/", apiKey: "secret-key", publicBaseUrl, root, fetch });
   const lastCall = () => {
     const [url, init] = fetch.mock.calls.at(-1) ?? [];
     return {
@@ -48,6 +48,22 @@ describe("BucketClient", () => {
     expect(listing.files[0]).toMatchObject({ key: "docs/a.txt", contentType: "text/plain", publicUrl: null });
   });
 
+  it("guesses a file's type from its name when the bucket has none", async () => {
+    const { client } = setup(
+      json({
+        folder: "",
+        folders: [],
+        files: [
+          { key: "a.PNG", name: "a.PNG", folder: "", size: 1, content_type: "application/octet-stream" },
+          { key: "b.mp4", name: "b.mp4", folder: "", size: 1 },
+          { key: "c.png", name: "c.png", folder: "", size: 1, content_type: "image/webp" },
+        ],
+      }),
+    );
+    const { files } = await client.list("");
+    expect(files.map((file) => file.contentType)).toEqual(["image/png", "video/mp4", "image/webp"]);
+  });
+
   it("turns proxy errors into BucketErrors with their code", async () => {
     const { client } = setup(json({ error: { code: "already_exists", message: "exists" } }, 409));
     await expect(client.move({ from: "a.txt", to: "b.txt" })).rejects.toMatchObject({
@@ -70,6 +86,52 @@ describe("BucketClient", () => {
   it("reports the proxy as unavailable when it can't be reached", async () => {
     const { client } = setup(() => Promise.reject(new TypeError("fetch failed")));
     await expect(client.stat("a.txt")).rejects.toMatchObject({ status: 503, code: "unavailable" });
+  });
+});
+
+const photoListing = (publicUrl?: string) =>
+  json({
+    folder: "",
+    folders: [],
+    files: [{ key: "my photos/cat 1.png", name: "cat 1.png", folder: "my photos/", size: 1, public_url: publicUrl }],
+  });
+
+describe("BucketClient public links", () => {
+  it("builds them from the Cloudflare public URL of the bucket", async () => {
+    const { client } = setup(
+      photoListing("http://localhost:8080/public/my%20photos/cat%201.png"),
+      undefined,
+      "https://pub-abc.r2.dev/",
+    );
+    const { files } = await client.list("");
+    expect(files[0].publicUrl).toBe("https://pub-abc.r2.dev/my%20photos/cat%201.png");
+  });
+
+  it("keeps the proxy's link when no public URL is set", async () => {
+    const { client } = setup(photoListing("https://files.test/public/a.png"));
+    expect((await client.list("")).files[0].publicUrl).toBe("https://files.test/public/a.png");
+  });
+
+  it("links a folder's files by their real key in the bucket", async () => {
+    const { client } = setup(
+      json({
+        folder: "demo-bucket/",
+        folders: [],
+        files: [{ key: "demo-bucket/a b.png", name: "a b.png", folder: "demo-bucket/", size: 1 }],
+      }),
+      new BucketRoot("demo-bucket/"),
+      "https://files.example.com/base",
+    );
+    const { files } = await client.list("");
+    expect(files[0]).toMatchObject({
+      key: "a b.png",
+      publicUrl: "https://files.example.com/base/demo-bucket/a%20b.png",
+    });
+  });
+
+  it("rejects a public URL that isn't a full URL", () => {
+    expect(() => setup(photoListing(), undefined, "pub-abc.r2.dev")).toThrow(/R2_PUBLIC_URL/);
+    expect(() => setup(photoListing(), undefined, "ftp://pub-abc.r2.dev")).toThrow(/R2_PUBLIC_URL/);
   });
 });
 
@@ -176,6 +238,26 @@ describe("getBucket", () => {
         "https://mine.test/v1/objects/demo-bucket/a.txt",
         "https://mine.test/v1/objects/a.txt",
       ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("links files through R2_PUBLIC_URL when it is set", async () => {
+    configure({ R2_PROXY_URL: "https://mine.test", R2_PROXY_API_KEY: "mine", R2_PUBLIC_URL: "https://pub-abc.r2.dev" });
+    const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+      Response.json({
+        key: "a.png",
+        name: "a.png",
+        folder: "",
+        size: 1,
+        public_url: "http://localhost:8080/public/a.png",
+      }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    try {
+      const getBucket = await loadGetBucket();
+      expect((await getBucket("personal").stat("a.png")).publicUrl).toBe("https://pub-abc.r2.dev/a.png");
     } finally {
       vi.unstubAllGlobals();
     }

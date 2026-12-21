@@ -1,4 +1,6 @@
 import "server-only";
+import { resolveContentType } from "@/lib/content-type";
+
 import { encodePath } from "./paths";
 import { BucketRoot } from "./root";
 import { DEMO_FOLDER, type BucketScope } from "./scope";
@@ -31,6 +33,12 @@ type BucketClientOptions = {
   /** Base URL of the my-r2-bucket proxy, e.g. http://localhost:8080. */
   baseUrl: string;
   apiKey: string;
+  /**
+   * Where Cloudflare serves the bucket publicly (the r2.dev URL or a custom
+   * domain), e.g. https://pub-abc.r2.dev. Public links are built from it. When
+   * left out, the links the proxy answers with are used as they are.
+   */
+  publicBaseUrl?: string;
   /** The folder this client works inside. The whole bucket when left out. */
   root?: BucketRoot;
   fetch?: typeof fetch;
@@ -76,12 +84,20 @@ type ApiError = { error?: { code?: string; message?: string } };
 export class BucketClient {
   readonly #baseUrl: string;
   readonly #apiKey: string;
+  readonly #publicBaseUrl: string | null;
   readonly #root: BucketRoot;
   readonly #fetch: typeof fetch;
 
-  constructor({ baseUrl, apiKey, root = new BucketRoot(), fetch: fetchImpl = fetch }: BucketClientOptions) {
+  constructor({
+    baseUrl,
+    apiKey,
+    publicBaseUrl,
+    root = new BucketRoot(),
+    fetch: fetchImpl = fetch,
+  }: BucketClientOptions) {
     this.#baseUrl = baseUrl.replace(/\/+$/, "");
     this.#apiKey = apiKey;
+    this.#publicBaseUrl = publicBaseUrl ? parsePublicBaseUrl(publicBaseUrl) : null;
     this.#root = root;
     this.#fetch = fetchImpl;
   }
@@ -190,7 +206,10 @@ export class BucketClient {
   #toFile(file: ApiFile): BucketFile | null {
     const key = this.#root.fromBucket(file.key);
     if (key === null) return null;
-    return toFile({ ...file, key, folder: this.#root.fromBucket(file.folder, { allowRoot: true }) ?? "" });
+    const mapped = toFile({ ...file, key, folder: this.#root.fromBucket(file.folder, { allowRoot: true }) ?? "" });
+    // The link points at the real bucket, so it uses the key as stored there.
+    if (this.#publicBaseUrl) mapped.publicUrl = `${this.#publicBaseUrl}/${encodePath(file.key)}`;
+    return mapped;
   }
 
   #toKnownFile(file: ApiFile): BucketFile {
@@ -236,13 +255,27 @@ async function toBucketError(response: Response): Promise<BucketError> {
   return new BucketError(body.error?.message ?? response.statusText, response.status, code);
 }
 
+/** Checks the public bucket URL once, so a typo shows up as a clear error instead of broken links. */
+function parsePublicBaseUrl(value: string): string {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error(`R2_PUBLIC_URL must be a full URL, like https://pub-abc.r2.dev. Got "${value}".`);
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    throw new Error(`R2_PUBLIC_URL must start with https://. Got "${value}".`);
+  }
+  return `${url.origin}${url.pathname}`.replace(/\/+$/, "");
+}
+
 function toFile(file: ApiFile): BucketFile {
   return {
     key: file.key,
     name: file.name,
     folder: file.folder,
     size: file.size,
-    contentType: file.content_type ?? "application/octet-stream",
+    contentType: resolveContentType(file.content_type, file.name),
     etag: file.etag ?? "",
     lastModified: file.last_modified ?? "",
     publicUrl: file.public_url ?? null,
@@ -273,7 +306,8 @@ export function getBucket(scope: BucketScope): BucketClient {
     throw new Error("Set R2_PROXY_URL and R2_PROXY_API_KEY in .env.local to connect to the bucket.");
   }
 
-  const client = new BucketClient({ baseUrl, apiKey, root: ROOTS[scope] });
+  const publicBaseUrl = process.env.R2_PUBLIC_URL?.trim() || undefined;
+  const client = new BucketClient({ baseUrl, apiKey, publicBaseUrl, root: ROOTS[scope] });
   buckets.set(scope, client);
   return client;
 }

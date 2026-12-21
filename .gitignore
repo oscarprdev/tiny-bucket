@@ -46,3 +46,6 @@ next-env.d.ts
 
 # local agent config
 .raycast/
+
+# Agent skill registry (generated)
+.atl/

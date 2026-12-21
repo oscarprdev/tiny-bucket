@@ -5,6 +5,7 @@ import { BucketError } from "@/lib/bucket/client";
 import { describeError } from "@/lib/bucket/errors";
 import { baseName, isSafePath } from "@/lib/bucket/paths";
 import { getWorkspace, workspaceFor, type Workspace } from "@/lib/bucket/workspace";
+import { isGenericContentType, resolveContentType } from "@/lib/content-type";
 import type { UploadErrorBody } from "@/lib/upload";
 
 const passthroughHeaders = [
@@ -58,6 +59,11 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[.
     for (const name of passthroughHeaders) {
       const value = upstream.headers.get(name);
       if (value) headers.set(name, value);
+    }
+    // Files put in the bucket by other tools often have no useful type. Guess it
+    // from the name so images, videos and PDFs still open in the browser.
+    if (isGenericContentType(headers.get("content-type"))) {
+      headers.set("content-type", resolveContentType(headers.get("content-type"), baseName(path)));
     }
     const contentType = headers.get("content-type") ?? "";
 

@@ -52,6 +52,14 @@ describe("GET /api/files/[...key]", () => {
     expect(download).not.toHaveBeenCalled();
   });
 
+  it("guesses the type from the name when the bucket's is generic", async () => {
+    download.mockResolvedValue(new Response("png", { headers: { "content-type": "application/octet-stream" } }));
+    expect((await get("photos/cat.png")).headers.get("content-type")).toBe("image/png");
+
+    download.mockResolvedValue(new Response("x", { headers: { "content-type": "application/octet-stream" } }));
+    expect((await get("photos/data.bin")).headers.get("content-type")).toBe("application/octet-stream");
+  });
+
   it("accepts a file token for that file only", async () => {
     vi.mocked(getWorkspace).mockResolvedValue(null);
     const token = createFileToken("photos/cat.png", "personal");

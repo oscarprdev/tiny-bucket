@@ -21,6 +21,7 @@ Built with Next.js 16 (App Router, Cache Components, React Compiler), Tailwind C
    cp .env.example .env.local
    # R2_PROXY_URL      where the proxy listens, e.g. http://localhost:8080
    # R2_PROXY_API_KEY  the key you added to the proxy's API_KEYS
+   # R2_PUBLIC_URL     where Cloudflare serves the bucket publicly, e.g. https://pub-abc123.r2.dev
    # AUTH_URL          Auth Manager, defaults to https://tiny-auth-manager.vercel.app
    # AUTH_APP_ID       this app's slug in Auth Manager, defaults to tiny-bucket
    # APP_URL           this app's public URL, a registered origin of the app in Auth Manager
@@ -104,4 +105,4 @@ src/lib/bucket/           server-only proxy client, error messages, shared path 
 
 ## Deploying
 
-The app runs at https://tiny-bucket.vercel.app, deployed from `main` by Vercel. Set `R2_PROXY_URL`, `R2_PROXY_API_KEY` and `SESSION_SECRET` in the project's environment variables; `AUTH_URL` and `AUTH_APP_ID` default to the deployed Auth Manager and `tiny-bucket`, and `APP_URL` is taken from Vercel's production URL. Set `DEMO_EMAIL` and `DEMO_PASSWORD` (the account from `pnpm db:seed-demo` in Auth Manager) to show a “Try demo” toast on the sign-in and sign-up pages. The demo needs no extra setup: it uses the same proxy and key, and its files live in the `demo-bucket/` folder of your bucket, which shows up in your own file list too. The app's origin must be registered in Auth Manager under **Apps**.
+The app runs at https://tiny-bucket.vercel.app, deployed from `main` by Vercel. Set `R2_PROXY_URL`, `R2_PROXY_API_KEY`, `R2_PUBLIC_URL` and `SESSION_SECRET` in the project's environment variables; `AUTH_URL` and `AUTH_APP_ID` default to the deployed Auth Manager and `tiny-bucket`, and `APP_URL` is taken from Vercel's production URL. Set `DEMO_EMAIL` and `DEMO_PASSWORD` (the account from `pnpm db:seed-demo` in Auth Manager) to show a “Try demo” toast on the sign-in and sign-up pages. The demo needs no extra setup: it uses the same proxy and key, and its files live in the `demo-bucket/` folder of your bucket, which shows up in your own file list too. The app's origin must be registered in Auth Manager under **Apps**.
