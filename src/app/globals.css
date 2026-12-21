@@ -64,7 +64,8 @@
   --muted-foreground: oklch(0.52 0.008 60);
   --accent: oklch(0.94 0.004 75);
   --accent-foreground: oklch(0.24 0.006 60);
-  --destructive: oklch(0.577 0.245 27.325);
+  /* Dark enough for 4.5:1 on its own /10 tint (destructive buttons). */
+  --destructive: oklch(0.53 0.21 27.3);
   --border: oklch(0.2 0.006 60 / 8%);
   --input: oklch(0.2 0.006 60 / 10%);
   --ring: oklch(0.6 0.008 60);
@@ -99,7 +100,8 @@
   --muted-foreground: oklch(0.68 0.006 70);
   --accent: oklch(0.26 0.004 60);
   --accent-foreground: oklch(0.96 0.002 75);
-  --destructive: oklch(0.704 0.191 22.216);
+  /* Light enough for 4.5:1 on its own /20 tint over the popover. */
+  --destructive: oklch(0.72 0.16 22.2);
   --border: oklch(1 0 0 / 8%);
   --input: oklch(1 0 0 / 12%);
   --ring: oklch(0.55 0.006 60);
@@ -127,5 +129,19 @@
   }
   html {
     @apply font-sans;
+  }
+}
+
+/* Reduced motion: popups and dialogs still fade, but don't scale or slide. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    --tw-enter-scale: 1 !important;
+    --tw-exit-scale: 1 !important;
+    --tw-enter-translate-x: 0 !important;
+    --tw-enter-translate-y: 0 !important;
+    --tw-exit-translate-x: 0 !important;
+    --tw-exit-translate-y: 0 !important;
   }
 }

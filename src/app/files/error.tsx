@@ -10,8 +10,8 @@ export default function FilesError({ retry }: { error: unknown; retry: () => voi
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 pt-8 pb-16 sm:px-10 sm:pt-12">
       <FolderMessage
         icon={Alert02Icon}
-        title="Something went wrong"
-        description="This page couldn't load. Try again in a moment."
+        title="Can't load this page"
+        description="Check your connection, then try again in a moment."
         action={
           <Button variant="secondary" onClick={() => retry()}>
             Try again

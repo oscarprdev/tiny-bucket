@@ -20,7 +20,12 @@ export function FileThumbnail({ file, className }: { file: GridFile; className?:
 
   return (
     <div
-      className={cn("relative grid aspect-square place-items-center overflow-hidden rounded-2xl bg-muted", className)}
+      className={cn(
+        "relative grid aspect-square place-items-center overflow-hidden rounded-2xl bg-muted",
+        // A faint inset edge keeps light images from bleeding into the page.
+        file.thumbnailUrl && "outline -outline-offset-1 outline-black/10 dark:outline-white/10",
+        className,
+      )}
     >
       {file.thumbnailUrl ? (
         <Image

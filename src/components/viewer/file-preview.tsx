@@ -67,7 +67,7 @@ function TextPreview({ src, size }: { src: string; size: number }) {
   }
 
   return (
-    <div className="flex size-full flex-col overflow-auto">
+    <div className="flex size-full flex-col overflow-auto overscroll-contain">
       <pre className="flex-1 p-6 font-mono text-[0.8125rem] leading-relaxed break-words whitespace-pre-wrap">
         {state.text}
       </pre>

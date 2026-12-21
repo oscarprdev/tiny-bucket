@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useActionState } from "react";
 
 import { DemoToast } from "@/components/auth/demo-toast";
+import { textLink } from "@/components/auth/text-link";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -66,11 +67,11 @@ export function LoginForm({ forgotPasswordUrl, demo }: { forgotPasswordUrl: stri
         {pending && <Spinner data-icon="inline-start" />}
         Sign in
       </Button>
-      <div className="flex items-center justify-between text-sm text-muted-foreground">
-        <a href={forgotPasswordUrl} className="hover:text-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-sm text-muted-foreground">
+        <a href={forgotPasswordUrl} className={textLink}>
           Forgot password?
         </a>
-        <Link href="/signup" className="hover:text-foreground">
+        <Link href="/signup" className={textLink}>
           Create an account
         </Link>
       </div>

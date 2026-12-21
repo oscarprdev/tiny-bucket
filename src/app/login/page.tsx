@@ -19,10 +19,12 @@ export default function LoginPage() {
         </div>
         <Suspense
           fallback={
-            <div className="flex flex-col gap-4">
+            <div role="status" aria-label="Loading" aria-busy="true" className="flex flex-col gap-4">
               <Skeleton className="h-10 rounded-4xl" />
               <Skeleton className="h-10 rounded-4xl" />
               <Skeleton className="h-10 rounded-4xl" />
+              {/* Holds the links row so the form doesn't jump when it loads. */}
+              <div className="h-5" />
             </div>
           }
         >

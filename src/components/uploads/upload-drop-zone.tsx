@@ -60,7 +60,7 @@ export function UploadDropZone({ folder, maxFileBytes }: { folder: string; maxFi
     <div className="pointer-events-none fixed inset-0 z-50 grid place-items-center bg-background/85 p-6">
       <div className="flex flex-col items-center gap-3 text-center">
         <HugeiconsIcon icon={CloudUploadIcon} strokeWidth={1.5} className="size-10 text-muted-foreground" aria-hidden />
-        <p className="text-lg font-medium text-balance">Drop to upload to {folderName(folder)}</p>
+        <p className="text-lg font-medium text-balance">Drop to upload to “{folderName(folder)}”</p>
       </div>
     </div>
   );

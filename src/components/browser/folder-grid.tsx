@@ -24,7 +24,9 @@ export function FolderGrid({ folders }: { folders: BucketFolder[] }) {
                   className="size-5 shrink-0 text-muted-foreground"
                   aria-hidden
                 />
-                <span className="truncate">{folder.name}</span>
+                <span className="min-w-0 truncate" title={folder.name}>
+                  {folder.name}
+                </span>
               </Link>
             </ItemActions>
           </li>

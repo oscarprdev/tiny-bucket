@@ -34,7 +34,11 @@ export function FolderHeader({ folder, summary, actions }: FolderHeaderProps) {
                 return (
                   <Fragment key={path}>
                     <BreadcrumbItem>
-                      <BreadcrumbLink render={<Link href={folderHref(path)} />} className="max-w-48 truncate">
+                      <BreadcrumbLink
+                        render={<Link href={folderHref(path)} />}
+                        title={name}
+                        className="max-w-48 truncate"
+                      >
                         {name}
                       </BreadcrumbLink>
                     </BreadcrumbItem>
@@ -45,7 +49,8 @@ export function FolderHeader({ folder, summary, actions }: FolderHeaderProps) {
             </BreadcrumbList>
           </Breadcrumb>
         )}
-        <h1 className="truncate text-3xl font-semibold text-balance">{title}</h1>
+        {/* Wraps instead of truncating: this is where a long folder name is read in full. */}
+        <h1 className="text-3xl font-semibold text-balance wrap-anywhere">{title}</h1>
         {summary && <p className="text-sm text-muted-foreground tabular-nums">{summary}</p>}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}

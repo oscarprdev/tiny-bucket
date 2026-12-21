@@ -3,6 +3,7 @@
 import { Folder01Icon, FolderAddIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useEffect, useId, useState, useTransition, type FormEvent, type KeyboardEvent } from "react";
+import { toast } from "sonner";
 
 import { listFolders, moveItem } from "@/app/files/actions";
 import { Button } from "@/components/ui/button";
@@ -82,8 +83,13 @@ function MoveForm({ path, onDone }: { path: string; onDone: () => void }) {
     if (!option) return;
     startTransition(async () => {
       const result = await moveItem(path, option.path);
-      if (result.ok) onDone();
-      else setError(result.error);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      // The item leaves this folder, so say where it went.
+      toast.success(`Moved to “${option.path === "" ? ROOT_NAME : folderName(option.path)}”`);
+      onDone();
     });
   }
 
@@ -137,11 +143,11 @@ function MoveForm({ path, onDone }: { path: string; onDone: () => void }) {
         id={`${id}-list`}
         role="listbox"
         aria-label="Folders"
-        className="-mx-2 flex max-h-64 min-h-20 flex-col gap-0.5 overflow-y-auto"
+        className="-mx-2 flex max-h-64 min-h-20 flex-col gap-0.5 overflow-y-auto overscroll-contain"
       >
         {folders === null ? (
           <p className="flex items-center gap-2 px-2 py-2 text-sm text-muted-foreground">
-            <Spinner /> Loading folders
+            <Spinner /> Loading folders…
           </p>
         ) : options.length === 0 ? (
           <p className="px-2 py-2 text-sm text-muted-foreground">No other folders to move to.</p>
@@ -192,6 +198,7 @@ function OptionRow({ id, option, active, disabled, onHover, onChoose }: OptionRo
       aria-disabled={disabled}
       onMouseMove={onHover}
       onClick={disabled ? undefined : onChoose}
+      title={option.path === "" ? ROOT_NAME : folderSegments(option.path).join(" / ")}
       className={cn(
         "flex cursor-pointer items-center gap-3 rounded-xl px-2 py-2 text-sm",
         active && "bg-muted",
@@ -211,7 +218,7 @@ function OptionRow({ id, option, active, disabled, onHover, onChoose }: OptionRo
         ) : (
           <>
             <span className="font-medium">{option.path === "" ? ROOT_NAME : folderName(option.path)}</span>
-            {parents && <span className="ml-2 text-muted-foreground">{parents}</span>}
+            {parents && <span className="ms-2 text-muted-foreground">{parents}</span>}
           </>
         )}
       </span>

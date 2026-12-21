@@ -1,17 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useId } from "react";
 
 import { signUp } from "@/app/login/actions";
+import { textLink } from "@/components/auth/text-link";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 
 export function SignUpForm() {
   const [state, action, pending] = useActionState(signUp, null);
   const invalid = Boolean(state && "error" in state);
+  const passwordHint = useId();
 
   if (state && "sent" in state) {
     return (
@@ -57,13 +59,18 @@ export function SignUpForm() {
           id="password"
           name="password"
           type="password"
-          placeholder="Password (8+ characters)"
+          placeholder="Password"
           autoComplete="new-password"
           minLength={8}
           required
           aria-invalid={invalid}
+          aria-describedby={passwordHint}
           className="h-10"
         />
+        {/* Stays visible while typing, unlike a placeholder. */}
+        <FieldDescription id={passwordHint} className="px-3">
+          Use at least 8 characters.
+        </FieldDescription>
         <FieldError>{state && "error" in state ? state.error : undefined}</FieldError>
       </Field>
       <Button type="submit" size="lg" disabled={pending}>
@@ -72,7 +79,7 @@ export function SignUpForm() {
       </Button>
       <p className="text-center text-sm text-muted-foreground">
         Already have one?{" "}
-        <Link href="/login" className="hover:text-foreground">
+        <Link href="/login" className={textLink}>
           Sign in
         </Link>
       </p>

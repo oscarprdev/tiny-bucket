@@ -23,14 +23,14 @@ export function UploadTray({ items, onReplace, onRetry, onDismiss }: UploadTrayP
   const needAttention = items.filter(
     (item) => item.status === "failed" || item.status === "conflict" || item.status === "rejected",
   ).length;
+  const uploaded = items.filter((item) => item.status === "done").length;
   const busy = remaining > 0;
 
   let title = `Uploading ${pluralize(remaining, "file")}`;
-  if (!busy) {
-    title =
-      needAttention > 0
-        ? `${pluralize(needAttention, "upload")} need${needAttention === 1 ? "s" : ""} attention`
-        : "Uploads complete";
+  if (!busy && needAttention > 0) {
+    title = needAttention === 1 ? "1 upload needs attention" : `${pluralize(needAttention, "upload")} need attention`;
+  } else if (!busy) {
+    title = `${pluralize(uploaded, "file")} uploaded`;
   }
 
   return (
@@ -48,7 +48,7 @@ export function UploadTray({ items, onReplace, onRetry, onDismiss }: UploadTrayP
           </Button>
         )}
       </header>
-      <ul className="flex max-h-72 flex-col overflow-y-auto">
+      <ul className="flex max-h-72 flex-col overflow-y-auto overscroll-contain">
         {items.map((item) => (
           <li key={item.id} className="flex flex-col gap-2 rounded-2xl px-3 py-2.5">
             <div className="flex items-center justify-between gap-3 text-sm">
@@ -92,6 +92,7 @@ function UploadState({
           icon={CheckmarkCircle02Icon}
           strokeWidth={2}
           className="size-4 shrink-0 text-muted-foreground"
+          role="img"
           aria-label="Uploaded"
         />
       );

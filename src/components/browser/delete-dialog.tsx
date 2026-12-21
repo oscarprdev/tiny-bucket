@@ -71,7 +71,7 @@ export function DeleteDialog({ path, open, onOpenChange, onDeleted }: DeleteDial
           </AlertDialogCancel>
           <AlertDialogAction variant="destructive" onClick={confirm} disabled={pending}>
             {pending && <Spinner data-icon="inline-start" />}
-            Delete
+            {isFolder ? "Delete folder" : "Delete file"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -1,10 +1,16 @@
 "use client";
 
-import { ArrowLeft01Icon, ArrowRight01Icon, Download04Icon, Link01Icon } from "@hugeicons/core-free-icons";
+import {
+  ArrowLeft01Icon,
+  ArrowRight01Icon,
+  Cancel01Icon,
+  Download04Icon,
+  Link01Icon,
+} from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { fileUrl } from "@/lib/bucket/paths";
 import type { BucketFile } from "@/lib/bucket/types";
@@ -36,6 +42,7 @@ export function FileViewer({ files, index, onIndexChange }: FileViewerProps) {
   return (
     <Dialog open={file !== undefined} onOpenChange={(open) => !open && onIndexChange(null)}>
       <DialogContent
+        showCloseButton={false}
         className="gap-0 overflow-hidden p-0 sm:max-w-5xl"
         onKeyDown={(event) => {
           const target = event.target as HTMLElement;
@@ -46,17 +53,31 @@ export function FileViewer({ files, index, onIndexChange }: FileViewerProps) {
       >
         {file && (
           <>
-            <div className="group/preview relative grid h-[min(70dvh,48rem)] place-items-center bg-muted">
+            {/* The stage gives up height on short screens so the footer and Download stay on screen. */}
+            <div className="group/preview relative grid h-[min(70dvh,48rem,calc(100dvh-13rem))] place-items-center bg-muted">
               <FilePreview file={file} />
               {hasPrevious && (
                 <StepButton side="left" label="Previous file" onClick={() => step(-1)} icon={ArrowLeft01Icon} />
               )}
               {hasNext && <StepButton side="right" label="Next file" onClick={() => step(1)} icon={ArrowRight01Icon} />}
+              {/* A filled surface keeps Close visible over any image. */}
+              <DialogClose
+                render={
+                  <Button
+                    variant="secondary"
+                    size="icon-sm"
+                    aria-label="Close"
+                    className="absolute top-4 right-4 shadow-sm"
+                  />
+                }
+              >
+                <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} />
+              </DialogClose>
             </div>
             <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
               <div className="flex min-w-0 flex-col gap-1">
-                <DialogTitle className="truncate leading-snug">{file.name}</DialogTitle>
-                <DialogDescription className="tabular-nums">
+                <DialogTitle className="leading-snug wrap-anywhere">{file.name}</DialogTitle>
+                <DialogDescription className="wrap-anywhere tabular-nums">
                   {formatBytes(file.size)} · {file.contentType} · {formatDateTime(file.lastModified)}
                 </DialogDescription>
               </div>

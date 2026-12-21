@@ -24,7 +24,7 @@ export function NewFolderButton({ parent }: { parent: string }) {
         open={open}
         onOpenChange={setOpen}
         title="New folder"
-        description={`It will be created in ${folderName(parent)}.`}
+        description={`It will be created in “${folderName(parent)}”.`}
         label="Folder name"
         placeholder="Folder name"
         submitLabel="Create"
