@@ -14,6 +14,8 @@ Built with Next.js 16 (App Router, Cache Components, React Compiler), Tailwind C
 
 this is a test
 
+hey it’s claude
+
 ## Setup
 
 1. Run the proxy (see its README). Add a key for this UI to its `API_KEYS`.
