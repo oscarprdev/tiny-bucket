@@ -12,6 +12,8 @@ A calm web UI to upload, organize and view the files in your Cloudflare R2 bucke
 
 Built with Next.js 16 (App Router, Cache Components, React Compiler), Tailwind CSS v4 and shadcn/ui on Base UI.
 
+this is a test
+
 ## Setup
 
 1. Run the proxy (see its README). Add a key for this UI to its `API_KEYS`.
