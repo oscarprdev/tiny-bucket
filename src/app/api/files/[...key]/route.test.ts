@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { NO_ACCESS_MESSAGE } from "@/lib/auth/owner";
 import { createFileToken } from "@/lib/auth/token";
 import { BucketError, type BucketClient } from "@/lib/bucket/client";
 import { DEMO_LIMITS, DemoQuota, UnlimitedQuota } from "@/lib/bucket/quota";
@@ -49,6 +50,15 @@ describe("GET /api/files/[...key]", () => {
     vi.mocked(getWorkspace).mockResolvedValue(null);
     const response = await get("notes.txt");
     expect(response.status).toBe(401);
+    expect(download).not.toHaveBeenCalled();
+  });
+
+  it("refuses an account that isn't the owner or the demo", async () => {
+    vi.mocked(getWorkspace).mockResolvedValue("refused");
+    download.mockClear();
+    const response = await get("notes.txt");
+    expect(response.status).toBe(403);
+    expect(await response.text()).toBe(NO_ACCESS_MESSAGE);
     expect(download).not.toHaveBeenCalled();
   });
 
@@ -133,6 +143,15 @@ describe("PUT /api/files/[...key]", () => {
   it("refuses signed-out visitors", async () => {
     vi.mocked(getWorkspace).mockResolvedValue(null);
     expect((await put("a.txt", 3)).status).toBe(401);
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it("refuses an account that isn't the owner or the demo", async () => {
+    vi.mocked(getWorkspace).mockResolvedValue("refused");
+    upload.mockClear();
+    const response = await put("a.txt", 3);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: NO_ACCESS_MESSAGE, code: "forbidden" });
     expect(upload).not.toHaveBeenCalled();
   });
 

@@ -2,6 +2,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 
 import { isDemoSession } from "@/lib/auth/demo";
+import { isOwnerSession } from "@/lib/auth/owner";
 import { getSession } from "@/lib/auth/session";
 
 import { getBucket, type BucketClient } from "./client";
@@ -12,9 +13,10 @@ import type { Snapshot } from "./usage";
 /*
  * A workspace is the bucket a signed-in account works on, with the limits that
  * come with it. The demo account gets its own folder inside the owner's bucket
- * and a small allowance; the owner gets the whole bucket without limits. Every page,
- * Server Action and route handler asks for its workspace instead of picking a
- * bucket itself, so one account can't reach the other's files.
+ * and a small allowance; the owner gets the whole bucket without limits; every
+ * other account is refused. Every page, Server Action and route handler asks for
+ * its workspace instead of picking a bucket itself, so one account can't reach
+ * another's files.
  */
 
 export type Workspace = {
@@ -48,15 +50,20 @@ export function workspaceFor(scope: BucketScope): Workspace {
   return workspace;
 }
 
-/** The signed-in account's workspace, or null when nobody is signed in. */
-export async function getWorkspace(): Promise<Workspace | null> {
+/**
+ * The signed-in account's workspace, "refused" when the account may not open any,
+ * or null when nobody is signed in. The demo check comes first, so the demo
+ * account can never be taken for the owner.
+ */
+export async function getWorkspace(): Promise<Workspace | "refused" | null> {
   const session = await getSession();
   if (!session) return null;
-  return workspaceFor(isDemoSession(session) ? "demo" : "personal");
+  if (isDemoSession(session)) return workspaceFor("demo");
+  return isOwnerSession(session) ? workspaceFor("personal") : "refused";
 }
 
-/** Sends signed-out visitors to the login page. */
-export async function requireWorkspace(): Promise<Workspace> {
+/** Sends signed-out visitors to the login page. A refusal is the caller's to show. */
+export async function requireWorkspace(): Promise<Workspace | "refused"> {
   const workspace = await getWorkspace();
   if (!workspace) redirect("/login");
   return workspace;

@@ -1,4 +1,4 @@
-import { Alert02Icon, FolderOpenIcon, RefreshIcon } from "@hugeicons/core-free-icons";
+import { Alert02Icon, FolderOpenIcon, LockIcon, RefreshIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -41,6 +41,17 @@ export default function FolderPage({ params }: PageProps<"/files/[[...path]]">) 
 
 async function FolderView({ params }: Pick<PageProps<"/files/[[...path]]">, "params">) {
   const workspace = await requireWorkspace();
+  // Shown here instead of redirecting: the proxy sends signed-in visitors back to /files.
+  if (workspace === "refused") {
+    return (
+      <FolderMessage
+        icon={LockIcon}
+        tone="error"
+        title="No access to this bucket"
+        description="Only its owner can open it. Sign out to use another account."
+      />
+    );
+  }
   const { path } = await params;
   const folder = folderFromSegments(path);
   if (folder === null || !isSafePath(folder)) notFound();
