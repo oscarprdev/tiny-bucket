@@ -23,8 +23,8 @@ function visit(path: string, { signedIn = true } = {}) {
 }
 
 /** Requests the thumbnail of `source` from the image optimizer. */
-function optimize(source: string, options?: { signedIn?: boolean }) {
-  return visit(`/_next/image?${new URLSearchParams({ url: source, w: "256", q: "75" })}`, options);
+function optimize(source: string, { signedIn = true, path = "/_next/image" } = {}) {
+  return visit(`${path}?${new URLSearchParams({ url: source, w: "256", q: "75" })}`, { signedIn });
 }
 
 function thumbnail(key: string, scope: "personal" | "demo" = "personal") {
@@ -65,6 +65,14 @@ describe("the image optimizer", () => {
 
   it("refuses a request without a source", () => {
     expect(visit("/_next/image?w=256&q=75").status).toBe(401);
+  });
+});
+
+describe("Vercel's own optimizer path", () => {
+  it("needs the file's token there too", () => {
+    const path = "/_vercel/image";
+    expect(optimize("/api/files/cat.png", { path }).status).toBe(401);
+    expect(optimize(thumbnail("cat.png"), { path }).status).toBe(200);
   });
 });
 

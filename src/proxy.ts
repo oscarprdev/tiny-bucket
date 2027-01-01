@@ -6,6 +6,9 @@ import { verifyFileToken } from "@/lib/auth/token";
 /** Pages anyone can open. */
 const PUBLIC_PATHS = new Set(["/login", "/signup"]);
 
+/** Where optimized images are served from: Next.js's path and Vercel's own. */
+const IMAGE_PATHS = ["/_next/image", "/_vercel/image"];
+
 /**
  * Early redirect to the login page for signed-out visitors. Only the cookie's
  * presence is checked here: pages, Server Actions and route handlers ask Auth
@@ -18,7 +21,7 @@ export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
   // Optimized images are cached by URL, so check here what the file route would.
-  if (pathname.startsWith("/_next/image")) {
+  if (IMAGE_PATHS.some((path) => pathname.startsWith(path))) {
     return hasSession && hasValidToken(request) ? NextResponse.next() : new NextResponse(null, { status: 401 });
   }
 
