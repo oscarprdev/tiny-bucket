@@ -38,8 +38,8 @@ export function FilePreview({ file }: { file: BucketFile }) {
     default:
       return (
         <div className="flex flex-col items-center gap-3 text-center text-muted-foreground">
-          <FileIcon kind={kind} className="size-10" />
-          <p className="text-sm text-pretty">There’s no preview for this type of file. Download it to open it.</p>
+          <FileIcon kind={kind} className="size-16" />
+          <p className="text-sm text-pretty">No preview for this file type. Download it to open it.</p>
         </div>
       );
   }
@@ -63,7 +63,7 @@ function TextPreview({ src, size }: { src: string; size: number }) {
 
   if (state.status === "loading") return <Spinner className="size-5 text-muted-foreground" />;
   if (state.status === "error") {
-    return <p className="text-sm text-muted-foreground">This file couldn’t be loaded. Try downloading it.</p>;
+    return <p className="text-sm text-muted-foreground">Couldn't load this file. Download it instead.</p>;
   }
 
   return (

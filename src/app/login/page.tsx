@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { BrandMark } from "@/components/brand-mark";
 import { Skeleton } from "@/components/ui/skeleton";
 import { demoCredentials } from "@/lib/auth/demo";
 import { createAuthManager } from "@/lib/auth/manager";
@@ -14,7 +15,8 @@ export default function LoginPage() {
     <main className="flex flex-1 items-center justify-center px-5 py-16">
       <div className="flex w-full max-w-sm flex-col gap-8">
         <div className="flex flex-col gap-2">
-          <h1 className="text-2xl font-semibold text-balance">Tiny Bucket</h1>
+          <BrandMark className="mb-2 size-12 rounded-2xl" />
+          <h1 className="text-2xl font-medium text-balance">Tiny Bucket</h1>
           <p className="text-sm text-pretty text-muted-foreground">Sign in to open your bucket.</p>
         </div>
         <Suspense

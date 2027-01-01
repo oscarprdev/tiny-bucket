@@ -9,14 +9,15 @@ type FolderMessageProps = {
   description: ReactNode;
   /** The one next step, if there is one. */
   action?: ReactNode;
+  tone?: "icon" | "error";
 };
 
 /** Centered message for empty folders and loading errors. */
-export function FolderMessage({ icon, title, description, action }: FolderMessageProps) {
+export function FolderMessage({ icon, title, description, action, tone = "icon" }: FolderMessageProps) {
   return (
     <Empty className="py-24">
       <EmptyHeader>
-        <EmptyMedia variant="icon">
+        <EmptyMedia variant={tone}>
           <HugeiconsIcon icon={icon} strokeWidth={1.5} />
         </EmptyMedia>
         <EmptyTitle>{title}</EmptyTitle>

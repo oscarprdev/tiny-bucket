@@ -12,7 +12,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { useState, type ReactNode } from "react";
 
 import { renameItem } from "@/app/files/actions";
-import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/icon-button";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
 import {
   DropdownMenu,
@@ -62,10 +62,11 @@ export function ItemActions({ item, children, className, triggerClassName }: Ite
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
-                <Button
+                <IconButton
                   variant="secondary"
                   size="icon-sm"
-                  aria-label={`Actions for ${name}`}
+                  label={`Actions for ${name}`}
+                  tooltip="Actions"
                   className={cn(
                     "absolute opacity-0 transition-opacity group-hover/item:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 pointer-coarse:opacity-100",
                     triggerClassName,

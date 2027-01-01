@@ -5,9 +5,8 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useTransition } from "react";
 
-import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/icon-button";
 import { Spinner } from "@/components/ui/spinner";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 /**
  * Lists the folder again from the bucket, so files added outside the app (the
@@ -27,21 +26,13 @@ export function RefreshButton() {
   }, [router]);
 
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Refresh"
-            disabled={pending}
-            onClick={() => startTransition(() => router.refresh())}
-          />
-        }
-      >
-        {pending ? <Spinner /> : <HugeiconsIcon icon={RefreshIcon} strokeWidth={2} />}
-      </TooltipTrigger>
-      <TooltipContent>Refresh</TooltipContent>
-    </Tooltip>
+    <IconButton
+      variant="ghost"
+      label="Refresh"
+      disabled={pending}
+      onClick={() => startTransition(() => router.refresh())}
+    >
+      {pending ? <Spinner /> : <HugeiconsIcon icon={RefreshIcon} strokeWidth={2} />}
+    </IconButton>
   );
 }

@@ -109,9 +109,7 @@ function MoveForm({ path, onDone }: { path: string; onDone: () => void }) {
     <form onSubmit={handleSubmit} className="grid gap-6">
       <DialogHeader>
         <DialogTitle>Move “{baseName(path)}”</DialogTitle>
-        <DialogDescription className="text-pretty">
-          Type to find a folder, or a new path to create one.
-        </DialogDescription>
+        <DialogDescription className="text-pretty">Search folders, or type a new path.</DialogDescription>
       </DialogHeader>
       <Field data-invalid={Boolean(error)}>
         <FieldLabel htmlFor={id} className="sr-only">
@@ -150,7 +148,9 @@ function MoveForm({ path, onDone }: { path: string; onDone: () => void }) {
             <Spinner /> Loading folders…
           </p>
         ) : options.length === 0 ? (
-          <p className="px-2 py-2 text-sm text-muted-foreground">No other folders to move to.</p>
+          <p className="px-2 py-2 text-sm text-muted-foreground">
+            {query.trim() === "" ? "No other folders. Type a path to create one." : "Can't move there."}
+          </p>
         ) : (
           options.map((option, index) => (
             <OptionRow
@@ -200,15 +200,15 @@ function OptionRow({ id, option, active, disabled, onHover, onChoose }: OptionRo
       onClick={disabled ? undefined : onChoose}
       title={option.path === "" ? ROOT_NAME : folderSegments(option.path).join(" / ")}
       className={cn(
-        "flex cursor-pointer items-center gap-3 rounded-xl px-2 py-2 text-sm",
-        active && "bg-muted",
+        "flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-sm",
+        active && "bg-accent text-accent-foreground ring-2 ring-accent-ring ring-inset",
         disabled && "cursor-default opacity-60",
       )}
     >
       <HugeiconsIcon
         icon={option.isNew ? FolderAddIcon : Folder01Icon}
         strokeWidth={2}
-        className="size-4 shrink-0 text-muted-foreground"
+        className={cn("size-4 shrink-0", !active && "text-muted-foreground")}
       />
       <span className="min-w-0 flex-1 truncate">
         {option.isNew ? (
@@ -218,7 +218,7 @@ function OptionRow({ id, option, active, disabled, onHover, onChoose }: OptionRo
         ) : (
           <>
             <span className="font-medium">{option.path === "" ? ROOT_NAME : folderName(option.path)}</span>
-            {parents && <span className="ms-2 text-muted-foreground">{parents}</span>}
+            {parents && <span className={cn("ms-2", !active && "text-muted-foreground")}>{parents}</span>}
           </>
         )}
       </span>

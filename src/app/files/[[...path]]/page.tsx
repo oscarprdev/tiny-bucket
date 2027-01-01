@@ -1,4 +1,6 @@
-import { Alert02Icon, FolderOpenIcon } from "@hugeicons/core-free-icons";
+import { Alert02Icon, FolderOpenIcon, RefreshIcon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -21,6 +23,8 @@ import type { BucketScope } from "@/lib/bucket/scope";
 import type { BucketFile, Listing } from "@/lib/bucket/types";
 import { requireWorkspace, type Workspace } from "@/lib/bucket/workspace";
 import { fileKind, formatBytes, pluralize } from "@/lib/format";
+
+export const metadata: Metadata = { title: "Files" };
 
 /** Pages of 1,000 items fetched per folder before showing a notice. */
 const MAX_PAGES = 10;
@@ -50,10 +54,12 @@ async function FolderView({ params }: Pick<PageProps<"/files/[[...path]]">, "par
         <FolderHeader folder={folder} />
         <FolderMessage
           icon={Alert02Icon}
+          tone="error"
           title="Can't open this folder"
           description={describeError(error)}
           action={
             <Link href={folderHref(folder)} prefetch={false} className={buttonVariants({ variant: "secondary" })}>
+              <HugeiconsIcon icon={RefreshIcon} strokeWidth={2} data-icon="inline-start" />
               Try again
             </Link>
           }
@@ -90,7 +96,7 @@ async function FolderView({ params }: Pick<PageProps<"/files/[[...path]]">, "par
         <FolderMessage
           icon={FolderOpenIcon}
           title="This folder is empty"
-          description="Drop files anywhere on this page, or choose them from your computer."
+          description="Drop files anywhere, or choose them."
           action={<UploadButton folder={folder} variant="secondary" label="Choose files" maxFileBytes={maxFileBytes} />}
         />
       ) : (
@@ -99,7 +105,7 @@ async function FolderView({ params }: Pick<PageProps<"/files/[[...path]]">, "par
           {files.length > 0 && <FileGrid files={files.map((file) => withThumbnail(file, workspace.scope))} />}
           {listing.nextCursor && (
             <p className="text-center text-sm text-muted-foreground">
-              Showing the first {(MAX_PAGES * 1000).toLocaleString("en")} items in this folder.
+              Showing the first {(MAX_PAGES * 1000).toLocaleString("en")} items.
             </p>
           )}
         </div>

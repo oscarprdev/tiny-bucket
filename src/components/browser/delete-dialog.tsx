@@ -1,5 +1,7 @@
 "use client";
 
+import { Delete02Icon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
 import { useState, useTransition } from "react";
 
 import { deleteItem } from "@/app/files/actions";
@@ -56,8 +58,8 @@ export function DeleteDialog({ path, open, onOpenChange, onDeleted }: DeleteDial
           <AlertDialogTitle className="break-all">Delete “{baseName(path)}”?</AlertDialogTitle>
           <AlertDialogDescription>
             {isFolder
-              ? "The folder and everything inside it will be permanently deleted from your bucket."
-              : "The file will be permanently deleted from your bucket."}
+              ? "This permanently deletes the folder and everything in it."
+              : "This permanently deletes the file."}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error && (
@@ -70,7 +72,11 @@ export function DeleteDialog({ path, open, onOpenChange, onDeleted }: DeleteDial
             Cancel
           </AlertDialogCancel>
           <AlertDialogAction variant="destructive" onClick={confirm} disabled={pending}>
-            {pending && <Spinner data-icon="inline-start" />}
+            {pending ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <HugeiconsIcon icon={Delete02Icon} strokeWidth={2} data-icon="inline-start" />
+            )}
             {isFolder ? "Delete folder" : "Delete file"}
           </AlertDialogAction>
         </AlertDialogFooter>

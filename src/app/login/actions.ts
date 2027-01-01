@@ -7,6 +7,7 @@ import { demoCredentials } from "@/lib/auth/demo";
 import { MIN_PASSWORD_LENGTH, createAuthManager } from "@/lib/auth/manager";
 import { clearFailedLogins, loginRetryAfter, recordFailedLogin } from "@/lib/auth/rate-limit";
 import { endSession, startSession } from "@/lib/auth/session";
+import { pluralize } from "@/lib/format";
 
 /** `email` is what was typed, so the form can keep it after a failed attempt. */
 export type LoginState = { error: string; email?: string } | null;
@@ -27,7 +28,7 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
   const client = await clientId();
   const retryAfter = loginRetryAfter(client);
   if (retryAfter > 0) {
-    return { error: `Too many attempts. Try again in ${Math.ceil(retryAfter / 60_000)} minutes.`, email };
+    return { error: `Too many attempts. Try again in ${pluralize(Math.ceil(retryAfter / 60_000), "minute")}.`, email };
   }
 
   const result = await createAuthManager().signIn({ email, password });
@@ -47,10 +48,10 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
 /** Signs in as the shared demo account, if this deployment has one. */
 export async function loginAsDemo(next: string): Promise<{ error: string } | undefined> {
   const demo = demoCredentials();
-  if (!demo) return { error: "The demo account isn't available right now." };
+  if (!demo) return { error: "The demo isn't available right now." };
 
   const result = await createAuthManager().signIn(demo);
-  if (!result.ok) return { error: "Couldn't open the demo. Try again in a moment." };
+  if (!result.ok) return { error: "Couldn't open the demo. Try again." };
 
   await startSession(result.data.token);
   redirect(safeNext(next));
@@ -60,7 +61,7 @@ export async function signUp(_previous: SignUpState, formData: FormData): Promis
   const name = text(formData.get("name"), MAX_NAME_LENGTH);
   const email = text(formData.get("email"), MAX_EMAIL_LENGTH)?.toLowerCase();
   const password = text(formData.get("password"), MAX_PASSWORD_LENGTH);
-  if (!name || !email || !password) return { error: "Fill in your name, email and password." };
+  if (!name || !email || !password) return { error: "Enter your name, email and password." };
   if (password.length < MIN_PASSWORD_LENGTH)
     return { error: `Use a password of at least ${MIN_PASSWORD_LENGTH} characters.` };
 

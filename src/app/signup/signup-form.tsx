@@ -1,5 +1,7 @@
 "use client";
 
+import { ArrowLeft02Icon, Mail01Icon, UserAdd01Icon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
 import Link from "next/link";
 import { useActionState, useId } from "react";
 
@@ -18,10 +20,12 @@ export function SignUpForm() {
   if (state && "sent" in state) {
     return (
       <div role="status" className="flex flex-col gap-4">
-        <p className="rounded-2xl bg-muted px-4 py-3 text-sm text-pretty">
-          Check your email. Click the link we sent you to verify your address, then sign in.
+        <p className="flex items-center gap-3 rounded-2xl bg-info-muted px-4 py-3 text-sm text-pretty text-info-muted-foreground">
+          <HugeiconsIcon icon={Mail01Icon} strokeWidth={2} className="size-5 shrink-0" aria-hidden />
+          Check your email to verify your address, then sign in.
         </p>
         <Link href="/login" className={buttonVariants({ variant: "secondary", size: "lg" })}>
+          <HugeiconsIcon icon={ArrowLeft02Icon} strokeWidth={2} data-icon="inline-start" />
           Back to sign in
         </Link>
       </div>
@@ -74,11 +78,15 @@ export function SignUpForm() {
         <FieldError>{state && "error" in state ? state.error : undefined}</FieldError>
       </Field>
       <Button type="submit" size="lg" disabled={pending}>
-        {pending && <Spinner data-icon="inline-start" />}
+        {pending ? (
+          <Spinner data-icon="inline-start" />
+        ) : (
+          <HugeiconsIcon icon={UserAdd01Icon} strokeWidth={2} data-icon="inline-start" />
+        )}
         Create account
       </Button>
       <p className="text-center text-sm text-muted-foreground">
-        Already have one?{" "}
+        Have an account?{" "}
         <Link href="/login" className={textLink}>
           Sign in
         </Link>
