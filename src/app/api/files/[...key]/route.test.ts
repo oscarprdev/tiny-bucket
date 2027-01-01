@@ -27,6 +27,7 @@ function workspace(scope: Workspace["scope"]): Workspace {
 beforeEach(() => {
   vi.stubEnv("APP_PASSWORD", "correct horse battery");
   vi.stubEnv("SESSION_SECRET", "s".repeat(32));
+  vi.stubEnv("OWNER_EMAIL", "owner@example.com");
   vi.mocked(getWorkspace).mockResolvedValue(workspace("personal"));
   vi.mocked(workspaceFor).mockImplementation(workspace);
   demoFiles.mockReturnValue([]);
@@ -75,6 +76,15 @@ describe("GET /api/files/[...key]", () => {
     const token = createFileToken("photos/cat.png", "personal");
     expect((await get("photos/cat.png", `?t=${token}`)).status).toBe(200);
     expect((await get("photos/dog.png", `?t=${token}`)).status).toBe(401);
+  });
+
+  it.each(["", "next@example.com"])("drops a personal token when OWNER_EMAIL becomes %j", async (owner) => {
+    vi.mocked(getWorkspace).mockResolvedValue(null);
+    const token = createFileToken("cat.png", "personal");
+    vi.stubEnv("OWNER_EMAIL", owner);
+    download.mockClear();
+    expect((await get("cat.png", `?t=${token}`)).status).toBe(401);
+    expect(download).not.toHaveBeenCalled();
   });
 
   it("sandboxes files and stops browsers sniffing their type", async () => {

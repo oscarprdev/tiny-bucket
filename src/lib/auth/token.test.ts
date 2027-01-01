@@ -1,3 +1,5 @@
+import { createHmac } from "node:crypto";
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createFileToken, isSigningConfigured, verifyFileToken } from "./token";
@@ -7,7 +9,16 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 beforeEach(() => {
   vi.stubEnv("SESSION_SECRET", SECRET);
+  vi.stubEnv("OWNER_EMAIL", "owner@example.com");
 });
+
+/** A token as it was signed before personal tokens were bound to the owner. */
+function oldToken(key: string, scope: string) {
+  const signing = createHmac("sha256", SECRET).update("tiny-bucket:files").digest();
+  const expiresAt = (Math.floor(Date.now() / DAY_MS) + 2) * DAY_MS;
+  const signature = createHmac("sha256", signing).update(`file:${scope}:${expiresAt}:${key}`).digest("base64url");
+  return `${scope}.${expiresAt}.${signature}`;
+}
 
 describe("configuration", () => {
   it("needs a 32+ character secret", () => {
@@ -60,5 +71,36 @@ describe("file tokens", () => {
     const token = createFileToken("a.png", "personal");
     vi.stubEnv("SESSION_SECRET", "t".repeat(32));
     expect(verifyFileToken("a.png", token)).toBeNull();
+  });
+});
+
+describe("the owner", () => {
+  it("rejects personal tokens signed before they were bound to the owner", () => {
+    expect(verifyFileToken("a.png", oldToken("a.png", "personal"))).toBeNull();
+  });
+
+  it("rejects personal tokens once the owner changes", () => {
+    const token = createFileToken("a.png", "personal");
+    vi.stubEnv("OWNER_EMAIL", "next@example.com");
+    expect(verifyFileToken("a.png", token)).toBeNull();
+  });
+
+  it.each(["", "  "])("signs and accepts no personal token when OWNER_EMAIL is %j", (value) => {
+    const token = createFileToken("a.png", "personal");
+    vi.stubEnv("OWNER_EMAIL", value);
+    expect(createFileToken("a.png", "personal")).toBe("");
+    expect(verifyFileToken("a.png", token)).toBeNull();
+  });
+
+  it("ignores case and spaces in OWNER_EMAIL", () => {
+    const token = createFileToken("a.png", "personal");
+    vi.stubEnv("OWNER_EMAIL", " Owner@Example.com ");
+    expect(verifyFileToken("a.png", token)).toBe("personal");
+  });
+
+  it("isn't needed for demo tokens, whose signatures haven't changed", () => {
+    vi.stubEnv("OWNER_EMAIL", "");
+    expect(verifyFileToken("a.png", createFileToken("a.png", "demo"))).toBe("demo");
+    expect(verifyFileToken("a.png", oldToken("a.png", "demo"))).toBe("demo");
   });
 });
