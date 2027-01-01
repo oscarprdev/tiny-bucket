@@ -60,6 +60,9 @@ export const AUTH_MESSAGES: Record<AuthErrorCode, string> = {
 
 export const MIN_PASSWORD_LENGTH = 8;
 
+/** Pages wait for the session check, so a hung Auth Manager must not hold them for ever. */
+const SESSION_TIMEOUT_MS = 10_000;
+
 /** Maps Better Auth's status and error code to one of ours. */
 export function authErrorCode(status: number, code: string | undefined): AuthErrorCode {
   if (status === 429) return "rate_limited";
@@ -123,6 +126,7 @@ export class AuthManager implements AuthProvider {
       response = await this.fetch(`${this.config.baseUrl}/api/auth/get-session`, {
         headers: this.headers(token),
         cache: "no-store",
+        signal: AbortSignal.timeout(SESSION_TIMEOUT_MS),
       });
     } catch {
       return null;
