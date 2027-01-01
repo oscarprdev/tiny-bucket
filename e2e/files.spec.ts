@@ -33,6 +33,9 @@ test("lets a visitor whose session ended sign in again", async ({ page, baseURL 
   await useEndedSession(page, baseURL);
   await page.goto("/files");
   await expect(page).toHaveURL(/\/login$/);
+  // Next follows a streamed redirect with a delayed meta refresh. A full load
+  // cancels it, so it can't reload the form halfway through signing in.
+  await page.goto("/login");
 
   await page.getByRole("textbox", { name: "Email" }).fill(E2E_USER.email);
   await page.getByLabel("Password").fill(E2E_USER.password);
@@ -101,6 +104,8 @@ test("refuses an account that isn't the owner, and lets it sign out", async ({ p
   await expect(page).toHaveURL(/\/files$/);
   await expect(page.getByRole("main").getByText("No access to this bucket")).toBeVisible();
 
+  // Loads the page again so the redirect's delayed refresh can't cut the sign-out short.
+  await page.goto("/files");
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login$/);
 });
