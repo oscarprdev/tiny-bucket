@@ -50,12 +50,12 @@ export type AuthManagerConfig = {
 /** Plain wording for each failure, safe to show on the form. */
 export const AUTH_MESSAGES: Record<AuthErrorCode, string> = {
   invalid_credentials: "That email or password isn't right.",
-  email_not_verified: "Verify your email first. We've just sent you a new link.",
-  user_exists: "There's already an account with this email. Sign in instead.",
+  email_not_verified: "Verify your email. We sent you a new link.",
+  user_exists: "This email already has an account. Sign in instead.",
   weak_password: "Use a password of at least 8 characters.",
   banned: "This account can't sign in.",
   rate_limited: "Too many attempts. Try again in a minute.",
-  unavailable: "Sign-in isn't available right now. Try again in a moment.",
+  unavailable: "Sign-in is unavailable. Try again in a moment.",
 };
 
 export const MIN_PASSWORD_LENGTH = 8;

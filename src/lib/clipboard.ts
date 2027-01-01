@@ -6,6 +6,6 @@ export async function copyLink(url: string) {
     await navigator.clipboard.writeText(url);
     toast.success("Link copied");
   } catch {
-    toast.error("Couldn't copy the link. Your browser blocked clipboard access.");
+    toast.error("Couldn't copy. Your browser blocked the clipboard.");
   }
 }
