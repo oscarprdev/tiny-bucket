@@ -38,7 +38,7 @@ export function UploadDropZone({ folder, maxFileBytes }: { folder: string; maxFi
       depth = 0;
       setDragging(false);
       const { files, skippedFolders } = collectFiles(event.dataTransfer);
-      if (skippedFolders) toast("Folders can't be dropped yet. Open them and drop the files inside instead.");
+      if (skippedFolders) toast("You can't drop folders. Drop the files inside them.");
       if (files.length) upload(files, folder, { maxFileBytes });
     }
 
@@ -57,9 +57,11 @@ export function UploadDropZone({ folder, maxFileBytes }: { folder: string; maxFi
   if (!dragging) return null;
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-50 grid place-items-center bg-background/85 p-6">
+    <div className="pointer-events-none fixed inset-0 z-50 grid place-items-center bg-background/95 p-6">
       <div className="flex flex-col items-center gap-3 text-center">
-        <HugeiconsIcon icon={CloudUploadIcon} strokeWidth={1.5} className="size-10 text-muted-foreground" aria-hidden />
+        <span className="grid size-16 animate-in place-items-center rounded-2xl bg-info text-info-foreground duration-300 ease-spring zoom-in-90">
+          <HugeiconsIcon icon={CloudUploadIcon} strokeWidth={1.5} className="size-8" aria-hidden />
+        </span>
         <p className="text-lg font-medium text-balance">Drop to upload to “{folderName(folder)}”</p>
       </div>
     </div>

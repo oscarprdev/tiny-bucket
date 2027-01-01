@@ -15,7 +15,7 @@ export function DemoToast({ next = "" }: { next?: string }) {
     function offer() {
       toast("A demo account is ready", {
         id: TOAST_ID,
-        description: "Try the app without creating an account.",
+        description: "Explore without signing up.",
         position: "bottom-right",
         duration: Infinity,
         closeButton: true,

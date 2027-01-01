@@ -50,7 +50,7 @@ export function FolderHeader({ folder, summary, actions }: FolderHeaderProps) {
           </Breadcrumb>
         )}
         {/* Wraps instead of truncating: this is where a long folder name is read in full. */}
-        <h1 className="text-3xl font-semibold text-balance wrap-anywhere">{title}</h1>
+        <h1 className="text-3xl font-medium text-balance wrap-anywhere">{title}</h1>
         {summary && <p className="text-sm text-muted-foreground tabular-nums">{summary}</p>}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}

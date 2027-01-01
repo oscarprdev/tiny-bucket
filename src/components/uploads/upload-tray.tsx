@@ -1,10 +1,20 @@
 "use client";
 
-import { Cancel01Icon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import {
+  Alert02Icon,
+  Cancel01Icon,
+  CheckmarkCircle02Icon,
+  Clock01Icon,
+  RefreshIcon,
+  ReplaceIcon,
+  Upload04Icon,
+} from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 
+import { IconButton } from "@/components/icon-button";
 import { Button } from "@/components/ui/button";
 import { formatBytes, pluralize } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 import type { UploadItem } from "./upload-provider";
 
@@ -36,21 +46,29 @@ export function UploadTray({ items, onReplace, onRetry, onDismiss }: UploadTrayP
   return (
     <section
       aria-label="Uploads"
-      className="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-1 rounded-3xl bg-popover p-2 text-popover-foreground shadow-xl ring-1 ring-foreground/5"
+      className="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-1 rounded-2xl bg-popover p-2 text-popover-foreground shadow-2xl"
     >
       <header className="flex items-center justify-between gap-2 py-1 pr-1 pl-3">
-        <h2 className="text-sm font-medium tabular-nums" aria-live="polite">
-          {title}
-        </h2>
+        <div className="flex min-w-0 items-center gap-2">
+          <HugeiconsIcon
+            icon={busy ? Upload04Icon : needAttention > 0 ? Alert02Icon : CheckmarkCircle02Icon}
+            strokeWidth={2}
+            className={cn("size-4 shrink-0", !busy && (needAttention > 0 ? "text-warning" : "text-success"))}
+            aria-hidden
+          />
+          <h2 className="text-sm font-medium tabular-nums" aria-live="polite">
+            {title}
+          </h2>
+        </div>
         {!busy && (
-          <Button variant="ghost" size="icon-sm" onClick={onDismiss} aria-label="Close uploads">
+          <IconButton variant="ghost" size="icon-sm" onClick={onDismiss} label="Close uploads" tooltip="Close">
             <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} />
-          </Button>
+          </IconButton>
         )}
       </header>
       <ul className="flex max-h-72 flex-col overflow-y-auto overscroll-contain">
         {items.map((item) => (
-          <li key={item.id} className="flex flex-col gap-2 rounded-2xl px-3 py-2.5">
+          <li key={item.id} className="flex flex-col gap-2 rounded-md px-3 py-2.5">
             <div className="flex items-center justify-between gap-3 text-sm">
               <span className="truncate" title={item.key}>
                 {item.name}
@@ -79,7 +97,12 @@ function UploadState({
 }) {
   switch (item.status) {
     case "queued":
-      return <span className="shrink-0 text-xs text-muted-foreground">Waiting</span>;
+      return (
+        <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+          <HugeiconsIcon icon={Clock01Icon} strokeWidth={2} className="size-3" aria-hidden />
+          Waiting
+        </span>
+      );
     case "uploading":
       return (
         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
@@ -91,7 +114,7 @@ function UploadState({
         <HugeiconsIcon
           icon={CheckmarkCircle02Icon}
           strokeWidth={2}
-          className="size-4 shrink-0 text-muted-foreground"
+          className="size-4 shrink-0 text-success"
           role="img"
           aria-label="Uploaded"
         />
@@ -99,12 +122,14 @@ function UploadState({
     case "conflict":
       return (
         <Button variant="secondary" size="xs" onClick={() => onReplace(item.id)}>
+          <HugeiconsIcon icon={ReplaceIcon} strokeWidth={2} data-icon="inline-start" />
           Replace
         </Button>
       );
     case "failed":
       return (
         <Button variant="secondary" size="xs" onClick={() => onRetry(item.id)}>
+          <HugeiconsIcon icon={RefreshIcon} strokeWidth={2} data-icon="inline-start" />
           Retry
         </Button>
       );
@@ -121,10 +146,10 @@ function ProgressLine({ value }: { value: number }) {
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={percent}
-      className="h-1 overflow-hidden rounded-full bg-muted"
+      className="h-1 overflow-hidden rounded-full bg-secondary"
     >
       <div
-        className="h-full origin-left rounded-full bg-foreground/70 transition-transform duration-200 ease-out"
+        className="h-full origin-left rounded-full bg-progress transition-transform duration-300 ease-out"
         style={{ transform: `scaleX(${percent / 100})` }}
       />
     </div>

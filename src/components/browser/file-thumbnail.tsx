@@ -23,7 +23,7 @@ export function FileThumbnail({ file, className }: { file: GridFile; className?:
       className={cn(
         "relative grid aspect-square place-items-center overflow-hidden rounded-2xl bg-muted",
         // A faint inset edge keeps light images from bleeding into the page.
-        file.thumbnailUrl && "outline -outline-offset-1 outline-black/10 dark:outline-white/10",
+        file.thumbnailUrl && "outline -outline-offset-1 outline-image-edge",
         className,
       )}
     >
@@ -38,8 +38,8 @@ export function FileThumbnail({ file, className }: { file: GridFile; className?:
         />
       ) : (
         <div className="flex flex-col items-center gap-2 text-muted-foreground">
-          <FileIcon kind={kind} className="size-8" />
-          <span className="font-mono text-[0.6875rem] font-medium">{extensionLabel(file.name)}</span>
+          <FileIcon kind={kind} />
+          <span className="font-mono text-xs font-medium tracking-wide">{extensionLabel(file.name)}</span>
         </div>
       )}
     </div>

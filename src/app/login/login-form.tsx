@@ -1,5 +1,7 @@
 "use client";
 
+import { CheckmarkCircle02Icon, Login01Icon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useActionState } from "react";
@@ -25,8 +27,12 @@ export function LoginForm({ forgotPasswordUrl, demo }: { forgotPasswordUrl: stri
       <input type="hidden" name="next" value={next} />
       {demo && <DemoToast next={next} />}
       {verified && (
-        <p role="status" className="rounded-2xl bg-muted px-4 py-3 text-sm text-pretty">
-          Your email is verified. Sign in to continue.
+        <p
+          role="status"
+          className="flex items-center gap-2 rounded-2xl bg-success-muted px-4 py-3 text-sm text-pretty text-success-muted-foreground"
+        >
+          <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={2} className="size-4 shrink-0" aria-hidden />
+          Email verified. Sign in to continue.
         </p>
       )}
       <Field data-invalid={invalid}>
@@ -64,7 +70,11 @@ export function LoginForm({ forgotPasswordUrl, demo }: { forgotPasswordUrl: stri
         <FieldError>{state?.error}</FieldError>
       </Field>
       <Button type="submit" size="lg" disabled={pending}>
-        {pending && <Spinner data-icon="inline-start" />}
+        {pending ? (
+          <Spinner data-icon="inline-start" />
+        ) : (
+          <HugeiconsIcon icon={Login01Icon} strokeWidth={2} data-icon="inline-start" />
+        )}
         Sign in
       </Button>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-sm text-muted-foreground">

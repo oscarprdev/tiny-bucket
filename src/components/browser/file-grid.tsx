@@ -29,7 +29,7 @@ export function FileGrid({ files }: { files: GridFile[] }) {
                   event.preventDefault();
                   setOpenIndex(index);
                 }}
-                className="group flex flex-col gap-2.5 rounded-2xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                className="group flex flex-col gap-2.5 rounded-2xl focus-ring"
               >
                 <FileThumbnail file={file} className="transition-opacity group-hover:opacity-90" />
                 <FileCaption file={file} />

@@ -21,7 +21,7 @@ export function FolderSkeleton() {
       <div className="flex flex-col gap-12">
         <div className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-2">
           {Array.from({ length: 4 }, (_, index) => (
-            <Skeleton key={index} className="h-11 rounded-2xl" />
+            <Skeleton key={index} className="h-12 rounded-2xl" />
           ))}
         </div>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-4 gap-y-7">

@@ -8,10 +8,11 @@ import {
   Link01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
+import { useRef } from "react";
 
+import { IconButton } from "@/components/icon-button";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { fileUrl } from "@/lib/bucket/paths";
 import type { BucketFile } from "@/lib/bucket/types";
 import { copyLink } from "@/lib/clipboard";
@@ -29,6 +30,7 @@ type FileViewerProps = {
 
 /** Full-size preview of a file. Arrow keys step through the folder's files. */
 export function FileViewer({ files, index, onIndexChange }: FileViewerProps) {
+  const popup = useRef<HTMLDivElement>(null);
   const file = index === null ? undefined : files[index];
   const hasPrevious = index !== null && index > 0;
   const hasNext = index !== null && index < files.length - 1;
@@ -41,7 +43,10 @@ export function FileViewer({ files, index, onIndexChange }: FileViewerProps) {
 
   return (
     <Dialog open={file !== undefined} onOpenChange={(open) => !open && onIndexChange(null)}>
+      {/* Focus the popup itself: a focused icon button would open its tooltip, which takes the first Escape. */}
       <DialogContent
+        ref={popup}
+        initialFocus={popup}
         showCloseButton={false}
         className="gap-0 overflow-hidden p-0 sm:max-w-5xl"
         onKeyDown={(event) => {
@@ -63,10 +68,10 @@ export function FileViewer({ files, index, onIndexChange }: FileViewerProps) {
               {/* A filled surface keeps Close visible over any image. */}
               <DialogClose
                 render={
-                  <Button
+                  <IconButton
                     variant="secondary"
                     size="icon-sm"
-                    aria-label="Close"
+                    label="Close"
                     className="absolute top-4 right-4 shadow-sm"
                   />
                 }
@@ -101,14 +106,9 @@ export function FileViewer({ files, index, onIndexChange }: FileViewerProps) {
 
 function CopyLinkButton({ url }: { url: string }) {
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={<Button variant="ghost" size="icon" aria-label="Copy public link" onClick={() => copyLink(url)} />}
-      >
-        <HugeiconsIcon icon={Link01Icon} strokeWidth={2} />
-      </TooltipTrigger>
-      <TooltipContent>Copy public link</TooltipContent>
-    </Tooltip>
+    <IconButton variant="ghost" label="Copy public link" onClick={() => copyLink(url)}>
+      <HugeiconsIcon icon={Link01Icon} strokeWidth={2} />
+    </IconButton>
   );
 }
 
@@ -124,10 +124,9 @@ function StepButton({
   onClick: () => void;
 }) {
   return (
-    <Button
+    <IconButton
       variant="secondary"
-      size="icon"
-      aria-label={label}
+      label={label}
       onClick={onClick}
       className={cn(
         "absolute top-1/2 -translate-y-1/2 opacity-0 shadow-sm transition-opacity group-hover/preview:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100",
@@ -135,6 +134,6 @@ function StepButton({
       )}
     >
       <HugeiconsIcon icon={icon} strokeWidth={2} />
-    </Button>
+    </IconButton>
   );
 }
