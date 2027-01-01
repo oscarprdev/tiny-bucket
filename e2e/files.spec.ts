@@ -10,6 +10,11 @@ async function signIn(page: Page, user = E2E_USER) {
   await expect(page).toHaveURL(/\/files$/);
 }
 
+/** Leaves the browser with a session cookie Auth Manager no longer knows. */
+async function useEndedSession(page: Page, baseURL = "") {
+  await page.context().addCookies([{ name: "tb_session", value: "ended-session", url: baseURL }]);
+}
+
 test("sends signed-out visitors to sign in, and back where they were after", async ({ page }) => {
   await page.goto("/files?view=1");
   await expect(page).toHaveURL(/\/login\?next=/);
@@ -22,6 +27,46 @@ test("sends signed-out visitors to sign in, and back where they were after", asy
   await page.getByLabel("Password").fill(E2E_USER.password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/files\?view=1$/);
+});
+
+test("lets a visitor whose session ended sign in again", async ({ page, baseURL }) => {
+  await useEndedSession(page, baseURL);
+  await page.goto("/files");
+  await expect(page).toHaveURL(/\/login$/);
+
+  await page.getByRole("textbox", { name: "Email" }).fill(E2E_USER.email);
+  await page.getByLabel("Password").fill(E2E_USER.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/files$/);
+
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page).toHaveURL(/\/files$/);
+});
+
+test("opens the sign-in and sign-up pages with an ended session", async ({ page, baseURL }) => {
+  await useEndedSession(page, baseURL);
+
+  await page.goto("/login");
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await expect(page).toHaveURL(/\/login$/);
+
+  await page.goto("/signup");
+  await expect(page.getByRole("button", { name: "Create account" })).toBeVisible();
+  await expect(page).toHaveURL(/\/signup$/);
+});
+
+test("keeps an ended session away from files", async ({ page, baseURL }) => {
+  await useEndedSession(page, baseURL);
+  expect((await page.request.get("/api/files/x.txt")).status()).toBe(401);
+});
+
+test("sends signed-in visitors from the sign-in pages to their files", async ({ page }) => {
+  await signIn(page);
+  for (const path of ["/login", "/signup"]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/files$/);
+  }
 });
 
 test("offers the demo account in a toast and signs in with it", async ({ page }) => {
@@ -50,6 +95,11 @@ test("refuses an account that isn't the owner, and lets it sign out", async ({ p
   await expect(page.getByText("No access to this bucket")).toBeVisible();
   await expect(page).toHaveURL(/\/files$/);
   expect((await page.request.get("/api/files/x.txt")).status()).toBe(403);
+
+  // A refused account is still signed in, so the sign-in page sends it back.
+  await page.goto("/login");
+  await expect(page).toHaveURL(/\/files$/);
+  await expect(page.getByRole("main").getByText("No access to this bucket")).toBeVisible();
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login$/);
