@@ -81,4 +81,23 @@ describe("pages", () => {
     const response = visit("/files", { signedIn: false });
     expect(response.headers.get("location")).toBe("http://localhost/login?next=%2Ffiles");
   });
+
+  // The cookie `visit` sends is made up, so to Proxy it is the same as a stale one.
+  it.each(["/login", "/signup"])("lets a stale session open %s", (path) => {
+    const response = visit(path);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+  });
+
+  it("leaves a cookie on /files for the page to check", () => {
+    const response = visit("/files");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+  });
+
+  it.each(["/login", "/signup"])("opens %s when signed out", (path) => {
+    const response = visit(path, { signedIn: false });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+  });
 });

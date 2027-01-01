@@ -41,7 +41,7 @@ export default function FolderPage({ params }: PageProps<"/files/[[...path]]">) 
 
 async function FolderView({ params }: Pick<PageProps<"/files/[[...path]]">, "params">) {
   const workspace = await requireWorkspace();
-  // Shown here instead of redirecting: the proxy sends signed-in visitors back to /files.
+  // Shown here instead of redirecting: the login page sends signed-in visitors back to /files.
   if (workspace === "refused") {
     return (
       <FolderMessage

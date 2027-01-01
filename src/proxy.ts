@@ -14,7 +14,8 @@ const IMAGE_PATHS = ["/_next/image", "/_vercel/image"];
  * presence is checked here: pages, Server Actions and route handlers ask Auth
  * Manager whether the token behind it is still valid. The image optimizer also
  * needs a valid thumbnail token for the file it is asked for, because its cache
- * answers without reaching the file route.
+ * answers without reaching the file route. The public pages always open,
+ * because only they can tell a stale cookie from a valid session.
  */
 export function proxy(request: NextRequest) {
   const hasSession = Boolean(request.cookies.get(SESSION_COOKIE)?.value);
@@ -25,10 +26,7 @@ export function proxy(request: NextRequest) {
     return hasSession && hasValidToken(request) ? NextResponse.next() : new NextResponse(null, { status: 401 });
   }
 
-  if (PUBLIC_PATHS.has(pathname)) {
-    return hasSession ? NextResponse.redirect(new URL("/files", request.url)) : NextResponse.next();
-  }
-  if (hasSession) return NextResponse.next();
+  if (hasSession || PUBLIC_PATHS.has(pathname)) return NextResponse.next();
 
   const login = new URL("/login", request.url);
   login.searchParams.set("next", `${pathname}${search}`);
