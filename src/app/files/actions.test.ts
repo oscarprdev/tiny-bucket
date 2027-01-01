@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { NO_ACCESS_MESSAGE } from "@/lib/auth/owner";
 import type { BucketClient } from "@/lib/bucket/client";
 import { DEMO_LIMITS, DemoQuota, UnlimitedQuota } from "@/lib/bucket/quota";
 import type { Listing } from "@/lib/bucket/types";
 import type { Snapshot } from "@/lib/bucket/usage";
 import { getWorkspace, type Workspace } from "@/lib/bucket/workspace";
 
-import { createFolder, deleteItem, listFolders, moveItem } from "./actions";
+import { createFolder, deleteItem, listFolders, moveItem, renameItem } from "./actions";
 
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 vi.mock("@/lib/bucket/workspace", () => ({ getWorkspace: vi.fn() }));
@@ -111,6 +112,21 @@ describe("listFolders", () => {
     vi.mocked(getWorkspace).mockResolvedValue(null);
     expect(await listFolders()).toEqual(signedOut);
     expect(bucket.list).not.toHaveBeenCalled();
+  });
+});
+
+describe("with an account that isn't the owner or the demo", () => {
+  it.each([
+    ["listFolders", () => listFolders()],
+    ["createFolder", () => createFolder("", "Trip")],
+    ["renameItem", () => renameItem("a.txt", "b.txt")],
+    ["moveItem", () => moveItem("a.txt", "photos")],
+    ["deleteItem", () => deleteItem("a.txt")],
+  ])("refuses %s without reaching the bucket", async (_name, call) => {
+    vi.mocked(getWorkspace).mockResolvedValue("refused");
+    for (const method of Object.values(bucket)) method.mockClear();
+    expect(await call()).toEqual({ ok: false, error: NO_ACCESS_MESSAGE });
+    for (const method of Object.values(bucket)) expect(method).not.toHaveBeenCalled();
   });
 });
 

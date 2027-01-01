@@ -1,11 +1,11 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
-import { E2E_DEMO_FOLDER, E2E_PROXY_KEY, E2E_PROXY_URL, E2E_USER } from "./env";
+import { E2E_DEMO_FOLDER, E2E_OTHER_USER, E2E_PROXY_KEY, E2E_PROXY_URL, E2E_USER } from "./env";
 
-async function signIn(page: Page) {
+async function signIn(page: Page, user = E2E_USER) {
   await page.goto("/login");
-  await page.getByRole("textbox", { name: "Email" }).fill(E2E_USER.email);
-  await page.getByLabel("Password").fill(E2E_USER.password);
+  await page.getByRole("textbox", { name: "Email" }).fill(user.email);
+  await page.getByLabel("Password").fill(user.password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/files$/);
 }
@@ -43,6 +43,38 @@ test("signs out and asks to sign in again", async ({ page }) => {
 test("keeps files private from signed-out requests", async ({ request }) => {
   const response = await request.get("/api/files/anything.txt");
   expect(response.status()).toBe(401);
+});
+
+test("refuses an account that isn't the owner, and lets it sign out", async ({ page }) => {
+  await signIn(page, E2E_OTHER_USER);
+  await expect(page.getByText("No access to this bucket")).toBeVisible();
+  await expect(page).toHaveURL(/\/files$/);
+  expect((await page.request.get("/api/files/x.txt")).status()).toBe(403);
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test("serves the owner's thumbnails only with their token", async ({ page }) => {
+  const file = `my pixel ${Date.now().toString(36)}.png`;
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  await signIn(page);
+
+  const optimized = page.waitForResponse(
+    (response) => response.url().includes("/_next/image") && response.url().includes("my%2520pixel"),
+  );
+  await page.locator('input[type="file"]').first().setInputFiles({ name: file, mimeType: "image/png", buffer: png });
+  const response = await optimized;
+  expect(response.status()).toBe(200);
+
+  const url = new URL(response.url());
+  const source = new URL(url.searchParams.get("url") ?? "", url);
+  source.searchParams.set("t", `${source.searchParams.get("t")}x`);
+  url.searchParams.set("url", `${source.pathname}${source.search}`);
+  expect((await page.request.get(url.href)).status()).toBe(401);
 });
 
 test("creates a folder, uploads a file and moves it with the folder search", async ({ page }) => {

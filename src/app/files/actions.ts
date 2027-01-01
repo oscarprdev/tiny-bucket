@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 
+import { NO_ACCESS_MESSAGE } from "@/lib/auth/owner";
 import { describeError } from "@/lib/bucket/errors";
 import { baseName, isSafePath, parentFolder, toFolderPath, validateName } from "@/lib/bucket/paths";
 import type { Change } from "@/lib/bucket/usage";
@@ -106,10 +107,12 @@ export async function deleteItem(path: string): Promise<ActionResult> {
 const invalidRequest: ActionResult = { ok: false, error: "That request isn't valid. Refresh and try again." };
 const signedOut = { ok: false, error: "You've been signed out. Refresh the page to sign in again." } as const;
 
-/** The caller's workspace, or the reason there isn't one (signed out, or the bucket isn't set up). */
+/** The caller's workspace, or the reason there isn't one (signed out, refused, or the bucket isn't set up). */
 async function currentWorkspace(): Promise<Workspace | { ok: false; error: string }> {
   try {
-    return (await getWorkspace()) ?? signedOut;
+    const workspace = await getWorkspace();
+    if (workspace === "refused") return { ok: false, error: NO_ACCESS_MESSAGE };
+    return workspace ?? signedOut;
   } catch (error) {
     return { ok: false, error: describeError(error) };
   }

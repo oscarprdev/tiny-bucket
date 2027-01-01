@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { NO_ACCESS_MESSAGE } from "@/lib/auth/owner";
 import { createFileToken } from "@/lib/auth/token";
 import { BucketError, type BucketClient } from "@/lib/bucket/client";
 import { DEMO_LIMITS, DemoQuota, UnlimitedQuota } from "@/lib/bucket/quota";
@@ -26,6 +27,7 @@ function workspace(scope: Workspace["scope"]): Workspace {
 beforeEach(() => {
   vi.stubEnv("APP_PASSWORD", "correct horse battery");
   vi.stubEnv("SESSION_SECRET", "s".repeat(32));
+  vi.stubEnv("OWNER_EMAIL", "owner@example.com");
   vi.mocked(getWorkspace).mockResolvedValue(workspace("personal"));
   vi.mocked(workspaceFor).mockImplementation(workspace);
   demoFiles.mockReturnValue([]);
@@ -52,6 +54,15 @@ describe("GET /api/files/[...key]", () => {
     expect(download).not.toHaveBeenCalled();
   });
 
+  it("refuses an account that isn't the owner or the demo", async () => {
+    vi.mocked(getWorkspace).mockResolvedValue("refused");
+    download.mockClear();
+    const response = await get("notes.txt");
+    expect(response.status).toBe(403);
+    expect(await response.text()).toBe(NO_ACCESS_MESSAGE);
+    expect(download).not.toHaveBeenCalled();
+  });
+
   it("guesses the type from the name when the bucket's is generic", async () => {
     download.mockResolvedValue(new Response("png", { headers: { "content-type": "application/octet-stream" } }));
     expect((await get("photos/cat.png")).headers.get("content-type")).toBe("image/png");
@@ -65,6 +76,15 @@ describe("GET /api/files/[...key]", () => {
     const token = createFileToken("photos/cat.png", "personal");
     expect((await get("photos/cat.png", `?t=${token}`)).status).toBe(200);
     expect((await get("photos/dog.png", `?t=${token}`)).status).toBe(401);
+  });
+
+  it.each(["", "next@example.com"])("drops a personal token when OWNER_EMAIL becomes %j", async (owner) => {
+    vi.mocked(getWorkspace).mockResolvedValue(null);
+    const token = createFileToken("cat.png", "personal");
+    vi.stubEnv("OWNER_EMAIL", owner);
+    download.mockClear();
+    expect((await get("cat.png", `?t=${token}`)).status).toBe(401);
+    expect(download).not.toHaveBeenCalled();
   });
 
   it("sandboxes files and stops browsers sniffing their type", async () => {
@@ -133,6 +153,15 @@ describe("PUT /api/files/[...key]", () => {
   it("refuses signed-out visitors", async () => {
     vi.mocked(getWorkspace).mockResolvedValue(null);
     expect((await put("a.txt", 3)).status).toBe(401);
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it("refuses an account that isn't the owner or the demo", async () => {
+    vi.mocked(getWorkspace).mockResolvedValue("refused");
+    upload.mockClear();
+    const response = await put("a.txt", 3);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: NO_ACCESS_MESSAGE, code: "forbidden" });
     expect(upload).not.toHaveBeenCalled();
   });
 

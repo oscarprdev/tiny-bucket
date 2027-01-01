@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 
+import { NO_ACCESS_MESSAGE } from "@/lib/auth/owner";
 import { verifyFileToken } from "@/lib/auth/token";
 import { BucketError } from "@/lib/bucket/client";
 import { describeError } from "@/lib/bucket/errors";
@@ -40,13 +41,14 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[.
   // per-file token (?t=) is accepted as well as the session. The token says
   // which bucket the file is in; otherwise the signed-in account's own is used.
   const tokenScope = verifyFileToken(path, search.get("t"));
-  let workspace: Workspace | null;
+  let workspace: Workspace | "refused" | null;
   try {
     workspace = tokenScope ? workspaceFor(tokenScope) : await getWorkspace();
   } catch (error) {
     return new Response(describeError(error), { status: 503 });
   }
   if (!workspace) return new Response("Sign in to view this file.", { status: 401 });
+  if (workspace === "refused") return new Response(NO_ACCESS_MESSAGE, { status: 403 });
 
   try {
     const upstream = await workspace.bucket.download(path, {
@@ -98,7 +100,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[.
  * `?overwrite=1` replaces an existing file; otherwise a 409 is returned.
  */
 export async function PUT(request: NextRequest, ctx: RouteContext<"/api/files/[...key]">) {
-  let workspace: Workspace | null;
+  let workspace: Workspace | "refused" | null;
   try {
     workspace = await getWorkspace();
   } catch (error) {
@@ -107,6 +109,7 @@ export async function PUT(request: NextRequest, ctx: RouteContext<"/api/files/[.
   if (!workspace) {
     return uploadError(401, "unauthorized", "You've been signed out. Refresh the page to sign in again.");
   }
+  if (workspace === "refused") return uploadError(403, "forbidden", NO_ACCESS_MESSAGE);
   const { key } = await ctx.params;
   const path = key.join("/");
   if (!isSafePath(path)) return uploadError(400, "invalid_input", "That file name isn't allowed.");
