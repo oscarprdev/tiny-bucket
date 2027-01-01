@@ -30,6 +30,7 @@ hey it’s claude
    # AUTH_APP_ID       this app's slug in Auth Manager, defaults to tiny-bucket
    # APP_URL           this app's public URL, a registered origin of the app in Auth Manager
    # SESSION_SECRET    32+ random characters: openssl rand -base64 32
+   # OWNER_EMAIL       your verified Auth Manager email; empty means nobody opens the bucket
    ```
 
 3. Install and start:
@@ -46,8 +47,8 @@ hey it’s claude
 Accounts live in [Auth Manager](https://tiny-auth-manager.vercel.app), the Better Auth server shared by all the apps. The login page posts the email and password to it from a Server Action, keeps the bearer token it returns in a 30-day HttpOnly cookie on this domain, and every request asks Auth Manager whether that token is still valid. Sign out ends the session there too, and admins can end any session from Auth Manager's dashboard. New accounts verify their email before they can sign in, and forgotten passwords go through Auth Manager's hosted page.
 
 - **Sign-in:** after 5 wrong passwords from one client, or 25 from all clients, sign-in pauses for 15 minutes on top of Auth Manager's own rate limit. Counts are kept in memory, so this assumes a single running instance.
-- **Access checks:** `src/proxy.ts` sends signed-out visitors to `/login` and keeps the image optimizer behind the login. The folder page, every Server Action and the `/api/files` route handlers check the session again. Proxy skips `/api` on purpose, because it would buffer upload bodies.
-- **Thumbnails:** the image optimizer fetches files without cookies, so thumbnails use a per-file token signed with `SESSION_SECRET` that expires within two days.
+- **Access checks:** `src/proxy.ts` sends signed-out visitors to `/login` and keeps the image optimizer behind the login. The folder page, every Server Action and the `/api/files` route handlers check the session again. Anyone can sign up, so only the account whose verified email is `OWNER_EMAIL` opens the bucket; apart from the demo, every other account is refused, and without `OWNER_EMAIL` the owner is too. Proxy skips `/api` on purpose, because it would buffer upload bodies.
+- **Thumbnails:** the image optimizer fetches files without cookies, so thumbnails use a per-file token signed with `SESSION_SECRET` that expires within two days. The owner's tokens stop working when `OWNER_EMAIL` changes, and `src/proxy.ts` verifies the token before the image cache can answer.
 - **Inputs:** every file key and folder path is checked before it reaches the proxy. `.`, `..`, empty segments and control characters are rejected, and proxy redirects are never followed.
 - **Served files:** files are sent with `Content-Security-Policy: sandbox` (PDFs excepted, so they can render), `nosniff`, and only this app may frame them. HTML, SVG, XML and JavaScript files always download instead of opening.
 - **Pages:** other sites can't frame the app, `Referrer-Policy: no-referrer` keeps paths and signed URLs out of Referer headers, and HSTS is sent in production.
@@ -109,4 +110,4 @@ src/lib/bucket/           server-only proxy client, error messages, shared path 
 
 ## Deploying
 
-The app runs at https://tiny-bucket.vercel.app, deployed from `main` by Vercel. Set `R2_PROXY_URL`, `R2_PROXY_API_KEY`, `R2_PUBLIC_URL` and `SESSION_SECRET` in the project's environment variables; `AUTH_URL` and `AUTH_APP_ID` default to the deployed Auth Manager and `tiny-bucket`, and `APP_URL` is taken from Vercel's production URL. Set `DEMO_EMAIL` and `DEMO_PASSWORD` (the account from `pnpm db:seed-demo` in Auth Manager) to show a “Try demo” toast on the sign-in and sign-up pages. The demo needs no extra setup: it uses the same proxy and key, and its files live in the `demo-bucket/` folder of your bucket, which shows up in your own file list too. The app's origin must be registered in Auth Manager under **Apps**.
+The app runs at https://tiny-bucket.vercel.app, deployed from `main` by Vercel. Set `R2_PROXY_URL`, `R2_PROXY_API_KEY`, `R2_PUBLIC_URL`, `SESSION_SECRET` and `OWNER_EMAIL` in the project's environment variables (redeploy after changing one; without `OWNER_EMAIL` nobody opens the bucket); `AUTH_URL` and `AUTH_APP_ID` default to the deployed Auth Manager and `tiny-bucket`, and `APP_URL` is taken from Vercel's production URL. Set `DEMO_EMAIL` and `DEMO_PASSWORD` (the account from `pnpm db:seed-demo` in Auth Manager) to show a “Try demo” toast on the sign-in and sign-up pages. The demo needs no extra setup: it uses the same proxy and key, and its files live in the `demo-bucket/` folder of your bucket, which shows up in your own file list too. The app's origin must be registered in Auth Manager under **Apps**.
