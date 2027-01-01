@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import { SESSION_COOKIE, SESSION_MAX_AGE_SECONDS } from "./cookie";
@@ -17,6 +18,14 @@ export const getSession = cache(async (): Promise<AppSession | null> => {
   if (!token) return null;
   return createAuthManager().getSession(token);
 });
+
+/**
+ * Sends visitors who are really signed in from the login and sign-up pages to
+ * their files. A stale cookie, or no answer from Auth Manager, stays on the page.
+ */
+export async function redirectSignedIn(): Promise<void> {
+  if (await getSession()) redirect("/files");
+}
 
 export async function startSession(token: string): Promise<void> {
   (await cookies()).set(SESSION_COOKIE, token, {
