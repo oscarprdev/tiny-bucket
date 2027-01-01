@@ -2,7 +2,8 @@
  * In-memory stand-in for Auth Manager (https://tiny-auth-manager.vercel.app),
  * so end-to-end tests sign in without the real service. It answers the Better
  * Auth endpoints the app calls, with the same shapes and error codes, and
- * knows a regular account and the demo account. Run with: node e2e/fake-auth.ts
+ * knows the owner's account, another member and the demo account.
+ * Run with: node e2e/fake-auth.ts
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 
@@ -26,6 +27,15 @@ const accounts = [
     process.env.FAKE_AUTH_EMAIL ?? "e2e@example.com",
     process.env.FAKE_AUTH_PASSWORD ?? "e2e password 1234",
     "e2e-session-token",
+    "member",
+  ),
+  // Anyone can sign up, so there are members who own nothing.
+  account(
+    "user-other",
+    "Someone Else",
+    process.env.FAKE_AUTH_OTHER_EMAIL ?? "other@example.com",
+    process.env.FAKE_AUTH_OTHER_PASSWORD ?? "other password 1234",
+    "e2e-other-token",
     "member",
   ),
   // The shared demo account has the `demo` role, like the one `pnpm db:seed-demo` makes.
