@@ -31,7 +31,9 @@ export interface AuthProvider {
   signIn(credentials: { email: string; password: string }): Promise<AuthResult<{ token: string }>>;
   /** `token` is null while the email still has to be verified. */
   signUp(details: { name: string; email: string; password: string }): Promise<AuthResult<{ token: string | null }>>;
-  signOut(token: string): Promise<void>;
+  /** False when the server didn't confirm that the session ended. */
+  signOut(token: string): Promise<boolean>;
+  /** Null when the token isn't signed in. Throws `AuthUnavailableError` when that can't be checked. */
   getSession(token: string): Promise<AppSession | null>;
   /** Auth Manager's hosted page for forgotten passwords. */
   forgotPasswordUrl(): string;
@@ -60,8 +62,16 @@ export const AUTH_MESSAGES: Record<AuthErrorCode, string> = {
 
 export const MIN_PASSWORD_LENGTH = 8;
 
-/** Pages wait for the session check, so a hung Auth Manager must not hold them for ever. */
-const SESSION_TIMEOUT_MS = 10_000;
+/** Pages and forms wait for these requests, so a hung Auth Manager must not hold them for ever. */
+const REQUEST_TIMEOUT_MS = 10_000;
+
+/** Auth Manager couldn't say whether a session is valid. That is not the same as being signed out. */
+export class AuthUnavailableError extends Error {
+  constructor(options?: ErrorOptions) {
+    super("Auth Manager can't check the session", options);
+    this.name = "AuthUnavailableError";
+  }
+}
 
 /** Maps Better Auth's status and error code to one of ours. */
 export function authErrorCode(status: number, code: string | undefined): AuthErrorCode {
@@ -116,23 +126,22 @@ export class AuthManager implements AuthProvider {
     return { ok: true, data: { token: response.headers.get("set-auth-token") } };
   }
 
-  async signOut(token: string): Promise<void> {
-    await this.post("/sign-out", {}, token);
+  async signOut(token: string): Promise<boolean> {
+    const response = await this.post("/sign-out", {}, token);
+    // 401: the token is already dead.
+    return response.ok || response.status === 401;
   }
 
   async getSession(token: string): Promise<AppSession | null> {
-    let response: Response;
-    try {
-      response = await this.fetch(`${this.config.baseUrl}/api/auth/get-session`, {
-        headers: this.headers(token),
-        cache: "no-store",
-        signal: AbortSignal.timeout(SESSION_TIMEOUT_MS),
-      });
-    } catch {
-      return null;
-    }
-    if (!response.ok) return null;
-    const body = (await response.json().catch(() => null)) as AppSession | null;
+    const response = await this.fetch(`${this.config.baseUrl}/api/auth/get-session`, {
+      headers: this.headers(token),
+      cache: "no-store",
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    }).catch(unavailable);
+    if (response.status === 401 || response.status === 403) return null;
+    if (!response.ok) throw new AuthUnavailableError();
+    // The timeout also covers a body that stops halfway.
+    const body = (await response.json().catch(unavailable)) as AppSession | null;
     return body?.user ? body : null;
   }
 
@@ -147,6 +156,7 @@ export class AuthManager implements AuthProvider {
         headers: { ...this.headers(token), "content-type": "application/json" },
         body: JSON.stringify(body),
         cache: "no-store",
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
     } catch {
       return new Response(null, { status: 503 });
@@ -161,6 +171,10 @@ export class AuthManager implements AuthProvider {
       ...(token ? { authorization: `Bearer ${token}` } : {}),
     };
   }
+}
+
+function unavailable(cause: unknown): never {
+  throw new AuthUnavailableError({ cause });
 }
 
 function failure<T>(status: number, code: string | undefined): AuthResult<T> {

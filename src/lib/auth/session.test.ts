@@ -1,13 +1,16 @@
 import { redirect } from "next/navigation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { redirectSignedIn } from "./session";
+import { endSession, redirectSignedIn } from "./session";
 
-const browser = vi.hoisted(() => ({ token: undefined as string | undefined }));
+const browser = vi.hoisted(() => ({ token: undefined as string | undefined, delete: vi.fn() }));
 
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/headers", () => ({
-  cookies: async () => ({ get: () => (browser.token ? { value: browser.token } : undefined) }),
+  cookies: async () => ({
+    get: () => (browser.token ? { value: browser.token } : undefined),
+    delete: browser.delete,
+  }),
 }));
 
 /** Stands in for Auth Manager: the real client runs against this fetch. */
@@ -25,11 +28,26 @@ beforeEach(() => {
   browser.token = "token";
   vi.stubGlobal("fetch", authFetch);
   authFetch.mockReset();
+  browser.delete.mockReset();
   vi.mocked(redirect).mockClear();
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe("endSession", () => {
+  it("clears the cookie even when Auth Manager can't end the session", async () => {
+    let clearedFirst = false;
+    authFetch.mockImplementation(async () => {
+      clearedFirst = browser.delete.mock.calls.length > 0;
+      return answer(503, null);
+    });
+
+    expect(await endSession()).toBe(false);
+    expect(browser.delete).toHaveBeenCalledWith("tb_session");
+    expect(clearedFirst).toBe(true);
+  });
 });
 
 describe("redirectSignedIn", () => {
@@ -49,6 +67,7 @@ describe("redirectSignedIn", () => {
     ["Auth Manager rate limits", () => Promise.resolve(answer(429, { code: "TOO_MANY_REQUESTS" }))],
     ["Auth Manager fails", () => Promise.resolve(answer(500, { code: "INTERNAL" }))],
     ["Auth Manager is unreachable", () => Promise.reject(new Error("ECONNREFUSED"))],
+    ["Auth Manager hangs", () => Promise.reject(new DOMException("timed out", "TimeoutError"))],
   ])("stays on the page when %s", async (_name, respond) => {
     authFetch.mockImplementation(respond);
     await redirectSignedIn();

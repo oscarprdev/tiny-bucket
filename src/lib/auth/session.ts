@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import { SESSION_COOKIE, SESSION_MAX_AGE_SECONDS } from "./cookie";
-import { createAuthManager, type AppSession } from "./manager";
+import { AuthUnavailableError, createAuthManager, type AppSession } from "./manager";
 
 /*
  * Data access layer for the session. Every page, Server Action and route
@@ -24,7 +24,15 @@ export const getSession = cache(async (): Promise<AppSession | null> => {
  * their files. A stale cookie, or no answer from Auth Manager, stays on the page.
  */
 export async function redirectSignedIn(): Promise<void> {
-  if (await getSession()) redirect("/files");
+  let session: AppSession | null;
+  try {
+    session = await getSession();
+  } catch (error) {
+    if (error instanceof AuthUnavailableError) return;
+    throw error;
+  }
+  // Outside the try: redirect() works by throwing.
+  if (session) redirect("/files");
 }
 
 export async function startSession(token: string): Promise<void> {
@@ -37,10 +45,13 @@ export async function startSession(token: string): Promise<void> {
   });
 }
 
-/** Ends the session in Auth Manager too, so the token can't be reused. */
-export async function endSession(): Promise<void> {
+/**
+ * Signs this browser out first, then ends the session in Auth Manager so the
+ * token can't be reused. False when Auth Manager didn't confirm that.
+ */
+export async function endSession(): Promise<boolean> {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
-  if (token) await createAuthManager().signOut(token);
   store.delete(SESSION_COOKIE);
+  return token ? createAuthManager().signOut(token) : true;
 }

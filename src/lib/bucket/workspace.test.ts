@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AppSession } from "@/lib/auth/manager";
+import { AuthUnavailableError, type AppSession } from "@/lib/auth/manager";
 import { getSession } from "@/lib/auth/session";
 
 import { getBucket, type BucketClient } from "./client";
@@ -38,6 +38,12 @@ describe("getWorkspace", () => {
   it("is null when signed out", async () => {
     vi.mocked(getSession).mockResolvedValue(null);
     expect(await getWorkspace()).toBeNull();
+  });
+
+  it("gives no workspace when the session can't be checked", async () => {
+    vi.mocked(getSession).mockRejectedValue(new AuthUnavailableError());
+    await expect(getWorkspace()).rejects.toThrow(AuthUnavailableError);
+    expect(getBucket).not.toHaveBeenCalled();
   });
 
   // The refusals run first, so no cached workspace can hide a call to getBucket.

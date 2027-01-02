@@ -100,6 +100,10 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
       return send(response, 200, { token: null, user: { ...accounts[0].user, id: "user-new", email: body.email } });
     }
     case "GET /api/auth/get-session":
+      // One fixed token stands for an outage, so a test can have one without affecting the others.
+      if (request.headers.authorization === "Bearer e2e-outage") {
+        return send(response, 503, { code: "UNAVAILABLE", message: "Auth Manager is down" });
+      }
       return send(response, 200, accountOf(request)?.session ?? null);
     case "POST /api/auth/sign-out":
       return send(response, accountOf(request) ? 200 : 401, { success: Boolean(accountOf(request)) });

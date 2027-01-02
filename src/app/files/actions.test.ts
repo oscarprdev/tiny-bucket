@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AuthUnavailableError } from "@/lib/auth/manager";
 import { NO_ACCESS_MESSAGE } from "@/lib/auth/owner";
 import type { BucketClient } from "@/lib/bucket/client";
 import { DEMO_LIMITS, DemoQuota, UnlimitedQuota } from "@/lib/bucket/quota";
@@ -126,6 +127,28 @@ describe("with an account that isn't the owner or the demo", () => {
     vi.mocked(getWorkspace).mockResolvedValue("refused");
     for (const method of Object.values(bucket)) method.mockClear();
     expect(await call()).toEqual({ ok: false, error: NO_ACCESS_MESSAGE });
+    for (const method of Object.values(bucket)) expect(method).not.toHaveBeenCalled();
+  });
+});
+
+describe.each([
+  ["createFolder", () => createFolder("", "Trip")],
+  ["renameItem", () => renameItem("a.txt", "b.txt")],
+  ["deleteItem", () => deleteItem("a.txt")],
+])("%s without a checked session", (_name, call) => {
+  beforeEach(() => {
+    for (const method of Object.values(bucket)) method.mockClear();
+  });
+
+  it("refuses signed-out callers", async () => {
+    vi.mocked(getWorkspace).mockResolvedValue(null);
+    expect(await call()).toEqual(signedOut);
+    for (const method of Object.values(bucket)) expect(method).not.toHaveBeenCalled();
+  });
+
+  it("says the sign-in can't be checked during an outage", async () => {
+    vi.mocked(getWorkspace).mockRejectedValue(new AuthUnavailableError());
+    expect(await call()).toEqual({ ok: false, error: expect.stringMatching(/check your sign-in/) });
     for (const method of Object.values(bucket)) expect(method).not.toHaveBeenCalled();
   });
 });

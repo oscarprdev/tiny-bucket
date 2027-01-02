@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AuthUnavailableError } from "@/lib/auth/manager";
 import { NO_ACCESS_MESSAGE } from "@/lib/auth/owner";
 import { createFileToken } from "@/lib/auth/token";
 import { BucketError, type BucketClient } from "@/lib/bucket/client";
@@ -60,6 +61,15 @@ describe("GET /api/files/[...key]", () => {
     const response = await get("notes.txt");
     expect(response.status).toBe(403);
     expect(await response.text()).toBe(NO_ACCESS_MESSAGE);
+    expect(download).not.toHaveBeenCalled();
+  });
+
+  it("answers 503, not 401, when the session can't be checked", async () => {
+    vi.mocked(getWorkspace).mockRejectedValue(new AuthUnavailableError());
+    download.mockClear();
+    const response = await get("notes.txt");
+    expect(response.status).toBe(503);
+    expect(await response.text()).toMatch(/check your sign-in/);
     expect(download).not.toHaveBeenCalled();
   });
 
@@ -162,6 +172,15 @@ describe("PUT /api/files/[...key]", () => {
     const response = await put("a.txt", 3);
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({ error: NO_ACCESS_MESSAGE, code: "forbidden" });
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it("answers 503, not 401, when the session can't be checked", async () => {
+    vi.mocked(getWorkspace).mockRejectedValue(new AuthUnavailableError());
+    upload.mockClear();
+    const response = await put("a.txt", 3);
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ code: "unavailable", error: expect.stringMatching(/sign-in/) });
     expect(upload).not.toHaveBeenCalled();
   });
 
