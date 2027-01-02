@@ -45,10 +45,13 @@ export async function startSession(token: string): Promise<void> {
   });
 }
 
-/** Ends the session in Auth Manager too, so the token can't be reused. */
-export async function endSession(): Promise<void> {
+/**
+ * Signs this browser out first, then ends the session in Auth Manager so the
+ * token can't be reused. False when Auth Manager didn't confirm that.
+ */
+export async function endSession(): Promise<boolean> {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
-  if (token) await createAuthManager().signOut(token);
   store.delete(SESSION_COOKIE);
+  return token ? createAuthManager().signOut(token) : true;
 }

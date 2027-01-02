@@ -31,7 +31,8 @@ export interface AuthProvider {
   signIn(credentials: { email: string; password: string }): Promise<AuthResult<{ token: string }>>;
   /** `token` is null while the email still has to be verified. */
   signUp(details: { name: string; email: string; password: string }): Promise<AuthResult<{ token: string | null }>>;
-  signOut(token: string): Promise<void>;
+  /** False when the server didn't confirm that the session ended. */
+  signOut(token: string): Promise<boolean>;
   /** Null when the token isn't signed in. Throws `AuthUnavailableError` when that can't be checked. */
   getSession(token: string): Promise<AppSession | null>;
   /** Auth Manager's hosted page for forgotten passwords. */
@@ -125,8 +126,10 @@ export class AuthManager implements AuthProvider {
     return { ok: true, data: { token: response.headers.get("set-auth-token") } };
   }
 
-  async signOut(token: string): Promise<void> {
-    await this.post("/sign-out", {}, token);
+  async signOut(token: string): Promise<boolean> {
+    const response = await this.post("/sign-out", {}, token);
+    // 401: the token is already dead.
+    return response.ok || response.status === 401;
   }
 
   async getSession(token: string): Promise<AppSession | null> {

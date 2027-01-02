@@ -146,6 +146,27 @@ describe("getSession", () => {
   });
 });
 
+describe("signOut", () => {
+  it("says when sign-out fails", async () => {
+    expect(await manager(() => json(200, { success: true })).auth.signOut("tok")).toBe(true);
+    // The token is already dead.
+    expect(await manager(() => json(401, { code: "UNAUTHORIZED" })).auth.signOut("tok")).toBe(true);
+    expect(await manager(() => json(503, null)).auth.signOut("tok")).toBe(false);
+    expect(
+      await manager(() => {
+        throw new Error("down");
+      }).auth.signOut("tok"),
+    ).toBe(false);
+
+    const timeout = new AbortController();
+    const timeoutSpy = vi.spyOn(AbortSignal, "timeout").mockReturnValue(timeout.signal);
+    const attempt = new AuthManager({ ...CONFIG, fetch: hangingFetch }).signOut("tok");
+    timeout.abort();
+    expect(await attempt).toBe(false);
+    timeoutSpy.mockRestore();
+  });
+});
+
 describe("authErrorCode", () => {
   it.each([
     [429, undefined, "rate_limited"],
