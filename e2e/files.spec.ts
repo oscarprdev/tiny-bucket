@@ -66,10 +66,10 @@ test("keeps an ended session away from files", async ({ page, baseURL }) => {
 
 test("says sign-in can't be checked while Auth Manager is down, without signing anyone out", async ({
   page,
-  baseURL = "",
+  baseURL,
 }) => {
   // The fake Auth Manager answers 503 to this one token.
-  await page.context().addCookies([{ name: "tb_session", value: "e2e-outage", url: baseURL }]);
+  await page.context().addCookies([{ name: "tb_session", value: "e2e-outage", url: baseURL ?? "" }]);
 
   for (const [path, button] of [
     ["/login", "Sign in"],
