@@ -1,13 +1,17 @@
 import "server-only";
 import { AuthUnavailableError } from "@/lib/auth/manager";
+import { audit } from "@/lib/security/audit";
 
 import { BucketError } from "./client";
 
-/** Turns any failure into a short sentence that can be shown next to the action. */
+/**
+ * Turns any failure into a short sentence that can be shown next to the action.
+ * What went wrong with the setup goes to the log as a code, not to the user.
+ */
 export function describeError(error: unknown): string {
   if (error instanceof AuthUnavailableError) return "Can't check your sign-in right now. Try again in a minute.";
   if (!(error instanceof BucketError)) {
-    if (error instanceof Error && /\bR2_PROXY_/.test(error.message)) return error.message;
+    logFailure("internal");
     return "Something went wrong. Try again.";
   }
   switch (error.code) {
@@ -19,13 +23,23 @@ export function describeError(error: unknown): string {
       return capitalize(error.message.replace(/^invalid input:\s*/i, ""));
     case "too_large":
       return "That file is too large.";
+    case "not_configured":
+      logFailure(error.code);
+      return "Your bucket isn't set up yet.";
     case "unauthorized":
-      return "The proxy rejected the API key. Check R2_PROXY_API_KEY.";
+      logFailure(error.code);
+      return "Can't open your bucket right now.";
     case "unavailable":
-      return "Can't reach your bucket. Check the proxy and R2_PROXY_URL.";
+      logFailure(error.code);
+      return "Can't reach your bucket. Try again in a moment.";
     default:
+      logFailure(error.code);
       return "That didn't work. Try again.";
   }
+}
+
+function logFailure(code: string): void {
+  audit({ event: "bucket_error", outcome: "failed", code });
 }
 
 function capitalize(text: string): string {

@@ -153,6 +153,26 @@ describe.each([
   });
 });
 
+describe("security events", () => {
+  it("logs the owner's paths but not the demo's", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    const logged = () => JSON.parse(info.mock.calls.at(-1)?.[0] as string) as Record<string, unknown>;
+
+    await deleteItem("private/cat.png");
+    expect(logged()).toMatchObject({ event: "delete", outcome: "ok", path: "private/cat.png" });
+    await moveItem("private/cat.png", "photos");
+    expect(logged()).toMatchObject({ event: "move", path: "private/cat.png", to: "photos/cat.png" });
+    await renameItem("private/cat.png", "dog.png");
+    expect(logged()).toMatchObject({ event: "rename", to: "private/dog.png" });
+
+    vi.mocked(getWorkspace).mockResolvedValue(demoWorkspace({}));
+    await deleteItem("private/cat.png");
+    expect(logged()).toMatchObject({ event: "delete", scope: "demo" });
+    expect(logged()).not.toHaveProperty("path");
+    info.mockRestore();
+  });
+});
+
 describe("with the demo account", () => {
   it("creates its one folder, then points to it instead of making a second", async () => {
     vi.mocked(getWorkspace).mockResolvedValue(demoWorkspace({}));

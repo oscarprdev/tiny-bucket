@@ -6,7 +6,7 @@ import { BucketRoot } from "./root";
 import { DEMO_FOLDER, type BucketScope } from "./scope";
 import type { BucketFile, BucketFolder, Listing, MoveResult } from "./types";
 
-/** Error codes returned by the proxy, plus "unavailable" when it can't be reached. */
+/** Error codes returned by the proxy, plus "unavailable" when it can't be reached and "not_configured". */
 export type BucketErrorCode =
   | "invalid_input"
   | "not_found"
@@ -15,7 +15,8 @@ export type BucketErrorCode =
   | "too_large"
   | "unauthorized"
   | "internal"
-  | "unavailable";
+  | "unavailable"
+  | "not_configured";
 
 export class BucketError extends Error {
   constructor(
@@ -310,7 +311,8 @@ export function getBucket(scope: BucketScope): BucketClient {
   const baseUrl = process.env.R2_PROXY_URL;
   const apiKey = process.env.R2_PROXY_API_KEY;
   if (!baseUrl || !apiKey) {
-    throw new Error("Set R2_PROXY_URL and R2_PROXY_API_KEY in .env.local to connect to the bucket.");
+    const message = "Set R2_PROXY_URL and R2_PROXY_API_KEY in .env.local to connect to the bucket.";
+    throw new BucketError(message, 503, "not_configured");
   }
 
   const publicBaseUrl = process.env.R2_PUBLIC_URL?.trim() || undefined;
