@@ -284,5 +284,6 @@ describe("getBucket", () => {
     const getBucket = await loadGetBucket();
     expect(() => getBucket("demo")).toThrow(/R2_PROXY_API_KEY/);
     expect(() => getBucket("personal")).toThrow(/R2_PROXY_URL/);
+    expect(() => getBucket("personal")).toThrow(expect.objectContaining({ status: 503, code: "not_configured" }));
   });
 });

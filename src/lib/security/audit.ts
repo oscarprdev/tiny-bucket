@@ -15,6 +15,7 @@ type Who = { scope?: BucketScope; userId?: string; code?: string };
 export type AuditEvent =
   | { event: "sign_in" | "demo_sign_in" | "sign_up"; outcome: Outcome; userId?: string; code?: string }
   | { event: "sign_out"; outcome: "ok" | "failed" }
+  | { event: "bucket_error"; outcome: "failed"; code: string }
   | { event: "access"; outcome: "denied" | "failed"; userId?: string; code: string }
   | ({ event: "upload" | "create_folder"; outcome: Outcome } & Who)
   /** `path` and `to` are only written for the owner's bucket. */
@@ -31,6 +32,7 @@ const CODES: Record<OurCode, true> = {
   banned: true,
   rate_limited: true,
   unavailable: true,
+  not_configured: true,
   invalid_input: true,
   not_found: true,
   already_exists: true,
