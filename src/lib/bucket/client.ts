@@ -39,6 +39,8 @@ type BucketClientOptions = {
    * left out, the links the proxy answers with are used as they are.
    */
   publicBaseUrl?: string;
+  /** False for an account that must never see a public link, not even one the proxy sends. */
+  publicLinks?: boolean;
   /** The folder this client works inside. The whole bucket when left out. */
   root?: BucketRoot;
   fetch?: typeof fetch;
@@ -85,6 +87,7 @@ export class BucketClient {
   readonly #baseUrl: string;
   readonly #apiKey: string;
   readonly #publicBaseUrl: string | null;
+  readonly #publicLinks: boolean;
   readonly #root: BucketRoot;
   readonly #fetch: typeof fetch;
 
@@ -92,12 +95,14 @@ export class BucketClient {
     baseUrl,
     apiKey,
     publicBaseUrl,
+    publicLinks = true,
     root = new BucketRoot(),
     fetch: fetchImpl = fetch,
   }: BucketClientOptions) {
     this.#baseUrl = baseUrl.replace(/\/+$/, "");
     this.#apiKey = apiKey;
     this.#publicBaseUrl = publicBaseUrl ? parsePublicBaseUrl(publicBaseUrl) : null;
+    this.#publicLinks = publicLinks;
     this.#root = root;
     this.#fetch = fetchImpl;
   }
@@ -209,6 +214,8 @@ export class BucketClient {
     const mapped = toFile({ ...file, key, folder: this.#root.fromBucket(file.folder, { allowRoot: true }) ?? "" });
     // The link points at the real bucket, so it uses the key as stored there.
     if (this.#publicBaseUrl) mapped.publicUrl = `${this.#publicBaseUrl}/${encodePath(file.key)}`;
+    // A public link works without signing in, for ever.
+    if (!this.#publicLinks) mapped.publicUrl = null;
     return mapped;
   }
 
@@ -307,7 +314,8 @@ export function getBucket(scope: BucketScope): BucketClient {
   }
 
   const publicBaseUrl = process.env.R2_PUBLIC_URL?.trim() || undefined;
-  const client = new BucketClient({ baseUrl, apiKey, publicBaseUrl, root: ROOTS[scope] });
+  const publicLinks = scope !== "demo";
+  const client = new BucketClient({ baseUrl, apiKey, publicBaseUrl, publicLinks, root: ROOTS[scope] });
   buckets.set(scope, client);
   return client;
 }

@@ -83,6 +83,7 @@ describe("GET /api/files/[...key]", () => {
 
   it("accepts a file token for that file only", async () => {
     vi.mocked(getWorkspace).mockResolvedValue(null);
+    download.mockImplementation(async () => new Response("png", { headers: { "content-type": "image/png" } }));
     const token = createFileToken("photos/cat.png", "personal");
     expect((await get("photos/cat.png", `?t=${token}`)).status).toBe(200);
     expect((await get("photos/dog.png", `?t=${token}`)).status).toBe(401);
@@ -119,10 +120,55 @@ describe("GET /api/files/[...key]", () => {
     expect((await get("b.pdf")).headers.get("content-security-policy")).toContain("sandbox");
   });
 
-  it("keeps thumbnails fetched with a token cached for a day at most", async () => {
+  it("keeps thumbnails fetched with a token cached for 12 hours at most", async () => {
+    download.mockResolvedValue(new Response("png", { headers: { "content-type": "image/png" } }));
     const token = createFileToken("cat.png", "personal");
-    const response = await get("cat.png", `?v=etag&t=${token}`);
-    expect(response.headers.get("cache-control")).toBe("private, max-age=86400");
+    const response = await get("cat.png", `?rev=etag&t=${token}`);
+    expect(response.headers.get("cache-control")).toBe("private, max-age=43200");
+  });
+
+  it.each(["?rev=etag", "?rev=etag&t=junk", "?v=etag", ""])(
+    "makes the browser check a file again before reusing it (%j)",
+    async (query) => {
+      download.mockResolvedValue(new Response("png", { headers: { "content-type": "image/png" } }));
+      expect((await get("cat.png", query)).headers.get("cache-control")).toBe("private, no-cache");
+    },
+  );
+
+  it("keeps a 304 free of type and sandbox headers", async () => {
+    download.mockResolvedValue(
+      new Response(null, { status: 304, headers: { "content-type": "application/octet-stream", etag: '"a"' } }),
+    );
+    const response = await get("scan", "?rev=a");
+    expect(response.status).toBe(304);
+    expect(response.headers.get("etag")).toBe('"a"');
+    expect(response.headers.get("content-type")).toBeNull();
+    expect(response.headers.get("content-security-policy")).toBeNull();
+    expect(response.headers.get("cache-control")).toBe("private, no-cache");
+  });
+
+  it.each(["application/pdf", "text/plain"])("refuses a token for a file that isn't an image (%s)", async (type) => {
+    vi.mocked(getWorkspace).mockResolvedValue(null);
+    const cancel = vi.fn();
+    download.mockResolvedValue(new Response(new ReadableStream({ cancel }), { headers: { "content-type": type } }));
+    const response = await get("cat.png", `?t=${createFileToken("cat.png", "personal")}`);
+    expect(response.status).toBe(403);
+    expect(cancel).toHaveBeenCalled();
+  });
+
+  it("ignores download=1 with a token", async () => {
+    vi.mocked(getWorkspace).mockResolvedValue(null);
+    download.mockResolvedValue(new Response("png", { headers: { "content-type": "image/png" } }));
+    await get("cat.png", `?download=1&t=${createFileToken("cat.png", "personal")}`);
+    expect(download).toHaveBeenLastCalledWith("cat.png", expect.objectContaining({ download: false }));
+  });
+
+  it("passes a 304 through for a token", async () => {
+    vi.mocked(getWorkspace).mockResolvedValue(null);
+    download.mockResolvedValue(new Response(null, { status: 304 }));
+    // No name to guess an image type from.
+    const response = await get("photo", `?t=${createFileToken("photo", "personal")}`);
+    expect(response.status).toBe(304);
   });
 
   it("passes the proxy's status through on errors", async () => {
@@ -150,10 +196,10 @@ describe("buckets", () => {
   });
 });
 
-function put(key: string, size: number) {
+function put(key: string, size: number, headers: Record<string, string> = {}) {
   const request = new NextRequest(`http://localhost/api/files/${key}`, {
     method: "PUT",
-    headers: { "content-length": String(size), "content-type": "text/plain" },
+    headers: { "content-length": String(size), "content-type": "text/plain", ...headers },
     body: "x".repeat(size),
   });
   return PUT(request, { params: Promise.resolve({ key: key.split("/") }) });
@@ -182,6 +228,27 @@ describe("PUT /api/files/[...key]", () => {
     expect(response.status).toBe(503);
     expect(await response.json()).toMatchObject({ code: "unavailable", error: expect.stringMatching(/sign-in/) });
     expect(upload).not.toHaveBeenCalled();
+  });
+
+  it.each(["https://evil.example", "null", "not a url", ""])(
+    "refuses an upload from another site (%j)",
+    async (origin) => {
+      upload.mockClear();
+      vi.mocked(getWorkspace).mockClear();
+      const response = await put("a.txt", 3, { host: "localhost", origin });
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({ code: "forbidden" });
+      expect(getWorkspace).not.toHaveBeenCalled();
+      expect(upload).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["the same origin", { host: "localhost", origin: "http://localhost" }],
+    ["a forwarded host", { host: "internal:3000", "x-forwarded-host": "app.example", origin: "https://app.example" }],
+    ["no origin", { host: "localhost" }],
+  ])("accepts an upload with %s", async (_name, headers) => {
+    expect((await put("a.txt", 3, headers)).status).toBe(201);
   });
 
   it("uploads without limits for the owner", async () => {

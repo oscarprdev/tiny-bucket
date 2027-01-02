@@ -91,7 +91,7 @@ describe("file URLs", () => {
   it("builds same-origin URLs with options", () => {
     expect(fileUrl("a b.png")).toBe("/api/files/a%20b.png");
     expect(fileUrl("a.png", { download: true, version: "abc", token: "t1" })).toBe(
-      "/api/files/a.png?download=1&v=abc&t=t1",
+      "/api/files/a.png?download=1&rev=abc&t=t1",
     );
   });
 });

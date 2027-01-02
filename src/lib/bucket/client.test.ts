@@ -243,6 +243,22 @@ describe("getBucket", () => {
     }
   });
 
+  it("never gives the demo a public link", async () => {
+    configure({ R2_PROXY_URL: "https://mine.test", R2_PROXY_API_KEY: "mine", R2_PUBLIC_URL: "https://pub-abc.r2.dev" });
+    vi.stubGlobal("fetch", async (input: string) => {
+      const folder = new URL(input).searchParams.get("folder") ?? "";
+      const file = { key: `${folder}a.png`, name: "a.png", folder, size: 1, public_url: "https://mine.test/a.png" };
+      return json({ folder, folders: [], files: [file] });
+    });
+    try {
+      const getBucket = await loadGetBucket();
+      expect((await getBucket("demo").list("")).files[0].publicUrl).toBeNull();
+      expect((await getBucket("personal").list("")).files[0].publicUrl).toBe("https://pub-abc.r2.dev/a.png");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("links files through R2_PUBLIC_URL when it is set", async () => {
     configure({ R2_PROXY_URL: "https://mine.test", R2_PROXY_API_KEY: "mine", R2_PUBLIC_URL: "https://pub-abc.r2.dev" });
     const fetch = vi.fn<typeof globalThis.fetch>(async () =>

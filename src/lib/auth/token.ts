@@ -12,7 +12,8 @@ import { ownerEmail } from "./owner";
  * No dependencies on Next.js request APIs so route handlers and pages share it.
  */
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+/** Tokens expire on these boundaries, one to two steps after they're made. */
+const EXPIRY_STEP_MS = 12 * 60 * 60 * 1000;
 const MIN_SECRET_LENGTH = 32;
 
 /**
@@ -36,15 +37,15 @@ export function isSigningConfigured(): boolean {
 }
 
 /**
- * A token that grants read access to one file in one scope for a day or two.
+ * A token that grants read access to one file in one scope for 12 to 24 hours.
  * The scope is signed in, so a thumbnail from the demo folder can never open a
- * file in the personal bucket. The expiry is rounded to the day so URLs, and the
- * optimizer's cache, stay stable.
+ * file in the personal bucket. The expiry is rounded to 12 hours so URLs, and
+ * the optimizer's cache, stay stable.
  */
 export function createFileToken(key: string, scope: BucketScope, now = Date.now()): string {
   const signing = signingKey(scope);
   if (!signing) return "";
-  const expiresAt = (Math.floor(now / DAY_MS) + 2) * DAY_MS;
+  const expiresAt = (Math.floor(now / EXPIRY_STEP_MS) + 2) * EXPIRY_STEP_MS;
   return `${scope}.${expiresAt}.${sign(signing, `file:${scope}:${expiresAt}:${key}`)}`;
 }
 

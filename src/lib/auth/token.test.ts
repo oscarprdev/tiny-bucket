@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createFileToken, isSigningConfigured, verifyFileToken } from "./token";
 
 const SECRET = "s".repeat(32);
-const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 
 beforeEach(() => {
   vi.stubEnv("SESSION_SECRET", SECRET);
@@ -49,11 +50,11 @@ describe("file tokens", () => {
     expect(verifyFileToken("a.png", token.replace(/^demo/, "other"))).toBeNull();
   });
 
-  it("expires within two days", () => {
+  it("expires within a day", () => {
     const now = Date.UTC(2026, 11, 19, 12);
     const token = createFileToken("a.png", "personal", now);
-    expect(verifyFileToken("a.png", token, now + DAY_MS)).toBe("personal");
-    expect(verifyFileToken("a.png", token, now + 2 * DAY_MS)).toBeNull();
+    expect(verifyFileToken("a.png", token, now + 12 * HOUR_MS - 1)).toBe("personal");
+    expect(verifyFileToken("a.png", token, now + DAY_MS)).toBeNull();
   });
 
   it("rejects a token with a changed expiry or signature", () => {
