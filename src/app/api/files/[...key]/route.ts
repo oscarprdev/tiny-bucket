@@ -111,6 +111,9 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[.
  * `?overwrite=1` replaces an existing file; otherwise a 409 is returned.
  */
 export async function PUT(request: NextRequest, ctx: RouteContext<"/api/files/[...key]">) {
+  if (isFromAnotherSite(request.headers)) {
+    return uploadError(403, "forbidden", "Uploads from other sites aren't allowed.");
+  }
   let workspace: Workspace | "refused" | null;
   try {
     workspace = await getWorkspace();
@@ -146,6 +149,22 @@ export async function PUT(request: NextRequest, ctx: RouteContext<"/api/files/[.
   } catch (error) {
     const { status, code } = error instanceof BucketError ? error : { status: 500, code: "internal" };
     return uploadError(status, code, describeError(error));
+  }
+}
+
+/**
+ * Compares Origin with the host that was asked for, as Next.js does for Server
+ * Actions. Browsers always send Origin with a PUT, so one without it isn't a
+ * cross-site page; SameSite=Lax on the cookie is the first layer.
+ */
+function isFromAnotherSite(headers: Headers): boolean {
+  const origin = headers.get("origin");
+  if (origin === null) return false;
+  const host = headers.get("x-forwarded-host")?.split(",")[0].trim() || headers.get("host");
+  try {
+    return new URL(origin).host !== host;
+  } catch {
+    return true;
   }
 }
 

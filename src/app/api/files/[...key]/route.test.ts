@@ -196,10 +196,10 @@ describe("buckets", () => {
   });
 });
 
-function put(key: string, size: number) {
+function put(key: string, size: number, headers: Record<string, string> = {}) {
   const request = new NextRequest(`http://localhost/api/files/${key}`, {
     method: "PUT",
-    headers: { "content-length": String(size), "content-type": "text/plain" },
+    headers: { "content-length": String(size), "content-type": "text/plain", ...headers },
     body: "x".repeat(size),
   });
   return PUT(request, { params: Promise.resolve({ key: key.split("/") }) });
@@ -228,6 +228,27 @@ describe("PUT /api/files/[...key]", () => {
     expect(response.status).toBe(503);
     expect(await response.json()).toMatchObject({ code: "unavailable", error: expect.stringMatching(/sign-in/) });
     expect(upload).not.toHaveBeenCalled();
+  });
+
+  it.each(["https://evil.example", "null", "not a url", ""])(
+    "refuses an upload from another site (%j)",
+    async (origin) => {
+      upload.mockClear();
+      vi.mocked(getWorkspace).mockClear();
+      const response = await put("a.txt", 3, { host: "localhost", origin });
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({ code: "forbidden" });
+      expect(getWorkspace).not.toHaveBeenCalled();
+      expect(upload).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["the same origin", { host: "localhost", origin: "http://localhost" }],
+    ["a forwarded host", { host: "internal:3000", "x-forwarded-host": "app.example", origin: "https://app.example" }],
+    ["no origin", { host: "localhost" }],
+  ])("accepts an upload with %s", async (_name, headers) => {
+    expect((await put("a.txt", 3, headers)).status).toBe(201);
   });
 
   it("uploads without limits for the owner", async () => {
