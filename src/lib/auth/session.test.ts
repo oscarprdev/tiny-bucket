@@ -49,6 +49,7 @@ describe("redirectSignedIn", () => {
     ["Auth Manager rate limits", () => Promise.resolve(answer(429, { code: "TOO_MANY_REQUESTS" }))],
     ["Auth Manager fails", () => Promise.resolve(answer(500, { code: "INTERNAL" }))],
     ["Auth Manager is unreachable", () => Promise.reject(new Error("ECONNREFUSED"))],
+    ["Auth Manager hangs", () => Promise.reject(new DOMException("timed out", "TimeoutError"))],
   ])("stays on the page when %s", async (_name, respond) => {
     authFetch.mockImplementation(respond);
     await redirectSignedIn();

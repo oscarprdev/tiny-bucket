@@ -16,6 +16,7 @@ import { RefreshButton } from "@/components/browser/refresh-button";
 import { buttonVariants } from "@/components/ui/button";
 import { UploadButton } from "@/components/uploads/upload-button";
 import { UploadDropZone } from "@/components/uploads/upload-drop-zone";
+import { AuthUnavailableError } from "@/lib/auth/manager";
 import { createFileToken } from "@/lib/auth/token";
 import { describeError } from "@/lib/bucket/errors";
 import { fileUrl, folderFromSegments, folderHref, isSafePath } from "@/lib/bucket/paths";
@@ -40,7 +41,23 @@ export default function FolderPage({ params }: PageProps<"/files/[[...path]]">) 
 }
 
 async function FolderView({ params }: Pick<PageProps<"/files/[[...path]]">, "params">) {
-  const workspace = await requireWorkspace();
+  let workspace: Workspace | "refused";
+  try {
+    workspace = await requireWorkspace();
+  } catch (error) {
+    // Anything else, including the redirect to /login, carries on.
+    if (!(error instanceof AuthUnavailableError)) throw error;
+    const requested = folderFromSegments((await params).path);
+    return (
+      <FolderMessage
+        icon={Alert02Icon}
+        tone="error"
+        title="Can't open your files"
+        description={describeError(error)}
+        action={<RetryLink folder={requested !== null && isSafePath(requested) ? requested : ""} />}
+      />
+    );
+  }
   // Shown here instead of redirecting: the login page sends signed-in visitors back to /files.
   if (workspace === "refused") {
     return (
@@ -68,12 +85,7 @@ async function FolderView({ params }: Pick<PageProps<"/files/[[...path]]">, "par
           tone="error"
           title="Can't open this folder"
           description={describeError(error)}
-          action={
-            <Link href={folderHref(folder)} prefetch={false} className={buttonVariants({ variant: "secondary" })}>
-              <HugeiconsIcon icon={RefreshIcon} strokeWidth={2} data-icon="inline-start" />
-              Try again
-            </Link>
-          }
+          action={<RetryLink folder={folder} />}
         />
       </div>
     );
@@ -122,6 +134,16 @@ async function FolderView({ params }: Pick<PageProps<"/files/[[...path]]">, "par
         </div>
       )}
     </div>
+  );
+}
+
+/** Loads the folder again. */
+function RetryLink({ folder }: { folder: string }) {
+  return (
+    <Link href={folderHref(folder)} prefetch={false} className={buttonVariants({ variant: "secondary" })}>
+      <HugeiconsIcon icon={RefreshIcon} strokeWidth={2} data-icon="inline-start" />
+      Try again
+    </Link>
   );
 }
 

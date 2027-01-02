@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { AUTH_MESSAGES, AuthManager, appUrl, authErrorCode, createAuthManager } from "./manager";
+import { AUTH_MESSAGES, AuthManager, AuthUnavailableError, appUrl, authErrorCode, createAuthManager } from "./manager";
 
 const CONFIG = { baseUrl: "https://auth.test", appId: "tiny-bucket", appUrl: "https://bucket.test" };
 
@@ -97,16 +97,26 @@ describe("getSession", () => {
     expect(calls[0].init.headers).toMatchObject({ authorization: "Bearer tok", "x-app-id": "tiny-bucket" });
   });
 
-  it("is null for an unknown token, a null body or an outage", async () => {
+  it("is null for a token Auth Manager doesn't accept", async () => {
     expect(await manager(() => json(401, { code: "UNAUTHORIZED" })).auth.getSession("x")).toBeNull();
+    expect(await manager(() => json(403, { code: "BANNED_USER" })).auth.getSession("x")).toBeNull();
     expect(await manager(() => json(200, null)).auth.getSession("x")).toBeNull();
-    expect(
-      await manager(() => {
+    expect(await manager(() => json(200, {})).auth.getSession("x")).toBeNull();
+  });
+
+  it.each([
+    [
+      "is down",
+      () => {
         throw new Error("down");
-      }).auth.getSession("x"),
-    ).toBeNull();
-    expect(await manager(() => json(429, { code: "TOO_MANY_REQUESTS" })).auth.getSession("x")).toBeNull();
-    expect(await manager(() => json(500, { code: "INTERNAL" })).auth.getSession("x")).toBeNull();
+      },
+    ],
+    ["answers 429", () => json(429, { code: "TOO_MANY_REQUESTS" })],
+    ["answers 500", () => json(500, { code: "INTERNAL" })],
+    ["answers 400", () => json(400, { code: "UNKNOWN_APP" })],
+    ["sends something unreadable", () => new Response("<html>", { status: 200 })],
+  ])("throws when Auth Manager %s", async (_name, respond) => {
+    await expect(manager(respond).auth.getSession("x")).rejects.toThrow(AuthUnavailableError);
   });
 
   it("gives up on a check that hangs", async () => {
@@ -117,8 +127,22 @@ describe("getSession", () => {
     const check = auth.getSession("tok");
     timeout.abort();
 
-    expect(await check).toBeNull();
+    await expect(check).rejects.toThrow(AuthUnavailableError);
     expect(timeoutSpy).toHaveBeenCalledWith(10_000);
+    timeoutSpy.mockRestore();
+  });
+
+  it("gives up on a sign-in that hangs", async () => {
+    const timeout = new AbortController();
+    const timeoutSpy = vi.spyOn(AbortSignal, "timeout").mockReturnValue(timeout.signal);
+    const auth = new AuthManager({ ...CONFIG, fetch: hangingFetch });
+
+    const attempt = auth.signIn({ email: "a@b.c", password: "secret-1" });
+    timeout.abort();
+
+    expect(await attempt).toMatchObject({ ok: false, code: "unavailable" });
+    expect(timeoutSpy).toHaveBeenCalledWith(10_000);
+    timeoutSpy.mockRestore();
   });
 });
 

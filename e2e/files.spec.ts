@@ -64,6 +64,28 @@ test("keeps an ended session away from files", async ({ page, baseURL }) => {
   expect((await page.request.get("/api/files/x.txt")).status()).toBe(401);
 });
 
+test("says sign-in can't be checked while Auth Manager is down, without signing anyone out", async ({
+  page,
+  baseURL = "",
+}) => {
+  // The fake Auth Manager answers 503 to this one token.
+  await page.context().addCookies([{ name: "tb_session", value: "e2e-outage", url: baseURL }]);
+
+  for (const [path, button] of [
+    ["/login", "Sign in"],
+    ["/signup", "Create account"],
+  ]) {
+    await page.goto(path);
+    await expect(page.getByRole("button", { name: button })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+  }
+
+  await page.goto("/files");
+  await expect(page.getByText("Can't check your sign-in right now.")).toBeVisible();
+  await expect(page).toHaveURL(/\/files$/);
+  expect((await page.request.get("/api/files/x.txt")).status()).toBe(503);
+});
+
 test("sends signed-in visitors from the sign-in pages to their files", async ({ page }) => {
   await signIn(page);
   for (const path of ["/login", "/signup"]) {

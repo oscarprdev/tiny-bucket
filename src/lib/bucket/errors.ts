@@ -1,8 +1,11 @@
 import "server-only";
+import { AuthUnavailableError } from "@/lib/auth/manager";
+
 import { BucketError } from "./client";
 
 /** Turns any failure into a short sentence that can be shown next to the action. */
 export function describeError(error: unknown): string {
+  if (error instanceof AuthUnavailableError) return "Can't check your sign-in right now. Try again in a minute.";
   if (!(error instanceof BucketError)) {
     if (error instanceof Error && /\bR2_PROXY_/.test(error.message)) return error.message;
     return "Something went wrong. Try again.";
