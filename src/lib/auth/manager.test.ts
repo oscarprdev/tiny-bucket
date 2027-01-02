@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { AUTH_MESSAGES, AuthManager, appUrl, authErrorCode, createAuthManager } from "./manager";
 
@@ -16,6 +16,12 @@ function manager(respond: (url: string, init: RequestInit) => Response) {
   };
   return { auth: new AuthManager({ ...CONFIG, fetch }), calls };
 }
+
+/** A fetch that never answers: only its abort signal can end it. */
+const hangingFetch: typeof globalThis.fetch = (_input, init) =>
+  new Promise((_resolve, reject) => {
+    init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+  });
 
 const bodyOf = (call: Call) => JSON.parse(call.init.body as string) as Record<string, unknown>;
 
@@ -99,6 +105,20 @@ describe("getSession", () => {
         throw new Error("down");
       }).auth.getSession("x"),
     ).toBeNull();
+    expect(await manager(() => json(429, { code: "TOO_MANY_REQUESTS" })).auth.getSession("x")).toBeNull();
+    expect(await manager(() => json(500, { code: "INTERNAL" })).auth.getSession("x")).toBeNull();
+  });
+
+  it("gives up on a check that hangs", async () => {
+    const timeout = new AbortController();
+    const timeoutSpy = vi.spyOn(AbortSignal, "timeout").mockReturnValue(timeout.signal);
+    const auth = new AuthManager({ ...CONFIG, fetch: hangingFetch });
+
+    const check = auth.getSession("tok");
+    timeout.abort();
+
+    expect(await check).toBeNull();
+    expect(timeoutSpy).toHaveBeenCalledWith(10_000);
   });
 });
 

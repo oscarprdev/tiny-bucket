@@ -5,6 +5,7 @@ import { BrandMark } from "@/components/brand-mark";
 import { Skeleton } from "@/components/ui/skeleton";
 import { demoCredentials } from "@/lib/auth/demo";
 import { createAuthManager } from "@/lib/auth/manager";
+import { redirectSignedIn } from "@/lib/auth/session";
 
 import { LoginForm } from "./login-form";
 
@@ -30,9 +31,15 @@ export default function LoginPage() {
             </div>
           }
         >
-          <LoginForm forgotPasswordUrl={createAuthManager().forgotPasswordUrl()} demo={demoCredentials() !== null} />
+          <SignIn />
         </Suspense>
       </div>
     </main>
   );
+}
+
+/** The form, for visitors who aren't signed in already. */
+async function SignIn() {
+  await redirectSignedIn();
+  return <LoginForm forgotPasswordUrl={createAuthManager().forgotPasswordUrl()} demo={demoCredentials() !== null} />;
 }
