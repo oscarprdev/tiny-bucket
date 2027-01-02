@@ -54,7 +54,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[.
     const upstream = await workspace.bucket.download(path, {
       range: request.headers.get("range"),
       ifNoneMatch: request.headers.get("if-none-match"),
-      download: search.get("download") === "1",
+      download: !tokenScope && search.get("download") === "1",
     });
 
     const headers = new Headers();
@@ -68,6 +68,12 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[.
       headers.set("content-type", resolveContentType(headers.get("content-type"), baseName(path)));
     }
     const contentType = headers.get("content-type") ?? "";
+    // A token only stands in for the session to draw a thumbnail. A 304 has no
+    // body and usually no type, so there is nothing to check.
+    if (tokenScope && upstream.status !== 304 && !/^image\//i.test(contentType)) {
+      await upstream.body?.cancel();
+      return new Response("This link only opens images.", { status: 403 });
+    }
 
     // Versioned URLs (?v=<etag>) never change, so the browser can keep them.
     // Token requests come from the image optimizer, which turns this into a

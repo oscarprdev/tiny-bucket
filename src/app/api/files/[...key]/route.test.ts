@@ -83,6 +83,7 @@ describe("GET /api/files/[...key]", () => {
 
   it("accepts a file token for that file only", async () => {
     vi.mocked(getWorkspace).mockResolvedValue(null);
+    download.mockImplementation(async () => new Response("png", { headers: { "content-type": "image/png" } }));
     const token = createFileToken("photos/cat.png", "personal");
     expect((await get("photos/cat.png", `?t=${token}`)).status).toBe(200);
     expect((await get("photos/dog.png", `?t=${token}`)).status).toBe(401);
@@ -120,9 +121,34 @@ describe("GET /api/files/[...key]", () => {
   });
 
   it("keeps thumbnails fetched with a token cached for a day at most", async () => {
+    download.mockResolvedValue(new Response("png", { headers: { "content-type": "image/png" } }));
     const token = createFileToken("cat.png", "personal");
     const response = await get("cat.png", `?v=etag&t=${token}`);
     expect(response.headers.get("cache-control")).toBe("private, max-age=86400");
+  });
+
+  it.each(["application/pdf", "text/plain"])("refuses a token for a file that isn't an image (%s)", async (type) => {
+    vi.mocked(getWorkspace).mockResolvedValue(null);
+    const cancel = vi.fn();
+    download.mockResolvedValue(new Response(new ReadableStream({ cancel }), { headers: { "content-type": type } }));
+    const response = await get("cat.png", `?t=${createFileToken("cat.png", "personal")}`);
+    expect(response.status).toBe(403);
+    expect(cancel).toHaveBeenCalled();
+  });
+
+  it("ignores download=1 with a token", async () => {
+    vi.mocked(getWorkspace).mockResolvedValue(null);
+    download.mockResolvedValue(new Response("png", { headers: { "content-type": "image/png" } }));
+    await get("cat.png", `?download=1&t=${createFileToken("cat.png", "personal")}`);
+    expect(download).toHaveBeenLastCalledWith("cat.png", expect.objectContaining({ download: false }));
+  });
+
+  it("passes a 304 through for a token", async () => {
+    vi.mocked(getWorkspace).mockResolvedValue(null);
+    download.mockResolvedValue(new Response(null, { status: 304 }));
+    // No name to guess an image type from.
+    const response = await get("photo", `?t=${createFileToken("photo", "personal")}`);
+    expect(response.status).toBe(304);
   });
 
   it("passes the proxy's status through on errors", async () => {
