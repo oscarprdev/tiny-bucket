@@ -102,7 +102,7 @@ src/lib/bucket/           server-only proxy client, error messages, shared path 
 ## Checks
 
 - **Before each commit:** lefthook checks the formatting of staged files, runs oxlint and runs the unit tests. commitlint requires a [Conventional Commit](https://www.conventionalcommits.org) message. The hooks install with `pnpm install`.
-- **On GitHub:** [CI](.github/workflows/ci.yml) runs format, lint, types, unit tests and the build, plus the end-to-end tests, on every push to `main` and every pull request.
+- **On GitHub:** [CI](.github/workflows/ci.yml) runs format, lint, types, unit tests and the build, a `pnpm audit` that fails on known high-severity vulnerabilities in production dependencies, and the end-to-end tests, on every push to `main` and every pull request. Actions are pinned to commits, and Dependabot proposes updates weekly.
 - **End-to-end tests** need no R2 account and no Auth Manager: `e2e/fake-proxy.ts` is an in-memory copy of the my-r2-bucket API and `e2e/fake-auth.ts` answers the Better Auth endpoints the app calls. To run them locally once, install Chromium with `pnpm exec playwright install chromium`.
 
 ## Deploying
