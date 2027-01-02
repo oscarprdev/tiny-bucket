@@ -3,10 +3,12 @@
 import { refresh } from "next/cache";
 
 import { NO_ACCESS_MESSAGE } from "@/lib/auth/owner";
+import { BucketError } from "@/lib/bucket/client";
 import { describeError } from "@/lib/bucket/errors";
 import { baseName, isSafePath, parentFolder, toFolderPath, validateName } from "@/lib/bucket/paths";
 import type { Change } from "@/lib/bucket/usage";
 import { getWorkspace, type Workspace } from "@/lib/bucket/workspace";
+import { audit } from "@/lib/security/audit";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 export type FoldersResult = { ok: true; folders: string[] } | { ok: false; error: string };
@@ -61,7 +63,8 @@ export async function createFolder(parent: string, name: string): Promise<Action
 
   const folder = `${toFolderPath(parent)}${name.trim()}/`;
   if (!isSafePath(folder)) return invalidRequest;
-  return runGuarded(workspace, { type: "folder", path: folder }, () => workspace.bucket.createFolder(folder));
+  const change = { type: "folder", path: folder } as const;
+  return runGuarded(workspace, change, { event: "create_folder" }, () => workspace.bucket.createFolder(folder));
 }
 
 export async function renameItem(path: string, name: string): Promise<ActionResult> {
@@ -76,7 +79,7 @@ export async function renameItem(path: string, name: string): Promise<ActionResu
   if (!isSafePath(path) || !isSafePath(to)) return invalidRequest;
   if (to === path) return { ok: true };
   // Renaming keeps an item where it is, so it can't add to the bucket.
-  return run(() => workspace.bucket.move({ from: path, to }));
+  return run(workspace, { event: "rename", path, to }, () => workspace.bucket.move({ from: path, to }));
 }
 
 export async function moveItem(path: string, destination: string): Promise<ActionResult> {
@@ -93,7 +96,8 @@ export async function moveItem(path: string, destination: string): Promise<Actio
   if (isFolder && folder.startsWith(path)) return { ok: false, error: "A folder can't be moved inside itself." };
 
   const to = `${folder}${baseName(path)}${isFolder ? "/" : ""}`;
-  return runGuarded(workspace, { type: "move", from: path, to }, () => workspace.bucket.move({ from: path, to }));
+  const change = { type: "move", from: path, to } as const;
+  return runGuarded(workspace, change, { event: "move", path, to }, () => workspace.bucket.move({ from: path, to }));
 }
 
 export async function deleteItem(path: string): Promise<ActionResult> {
@@ -101,7 +105,9 @@ export async function deleteItem(path: string): Promise<ActionResult> {
   if ("error" in workspace) return workspace;
   if (!isString(path) || !path || !isSafePath(path)) return invalidRequest;
   const { bucket } = workspace;
-  return run(() => (path.endsWith("/") ? bucket.deleteFolder(path) : bucket.deleteFile(path)));
+  return run(workspace, { event: "delete", path }, () =>
+    path.endsWith("/") ? bucket.deleteFolder(path) : bucket.deleteFile(path),
+  );
 }
 
 const invalidRequest: ActionResult = { ok: false, error: "That request isn't valid. Refresh and try again." };
@@ -122,24 +128,45 @@ function isString(...values: unknown[]): boolean {
   return values.every((value) => typeof value === "string");
 }
 
-async function run(task: () => Promise<unknown>): Promise<ActionResult> {
+/** What the security log says about a change. Paths are only written for the owner. */
+type Logged = { event: "create_folder" } | { event: "delete" | "move" | "rename"; path: string; to?: string };
+
+function record({ scope, userId }: Workspace, logged: Logged, outcome: "ok" | "denied" | "failed", code?: string) {
+  audit({ ...logged, outcome, scope, userId, code });
+}
+
+const codeOf = (error: unknown) => (error instanceof BucketError ? error.code : "internal");
+
+async function run(workspace: Workspace, logged: Logged, task: () => Promise<unknown>): Promise<ActionResult> {
   try {
     await task();
   } catch (error) {
+    record(workspace, logged, "failed", codeOf(error));
     return { ok: false, error: describeError(error) };
   }
+  record(workspace, logged, "ok");
   refresh();
   return { ok: true };
 }
 
 /** Like `run`, but only when the account's quota allows the change. The reason comes back as the error. */
-async function runGuarded(workspace: Workspace, change: Change, task: () => Promise<unknown>): Promise<ActionResult> {
+async function runGuarded(
+  workspace: Workspace,
+  change: Change,
+  logged: Logged,
+  task: () => Promise<unknown>,
+): Promise<ActionResult> {
   try {
     const guarded = await workspace.quota.guard(change, task);
-    if (!guarded.ok) return { ok: false, error: guarded.error };
+    if (!guarded.ok) {
+      record(workspace, logged, "denied", "demo_limit");
+      return { ok: false, error: guarded.error };
+    }
   } catch (error) {
+    record(workspace, logged, "failed", codeOf(error));
     return { ok: false, error: describeError(error) };
   }
+  record(workspace, logged, "ok");
   refresh();
   return { ok: true };
 }

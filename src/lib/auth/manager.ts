@@ -28,7 +28,7 @@ export type AuthResult<T> = { ok: true; data: T } | { ok: false; code: AuthError
 
 /** What the app needs from an auth server. Auth Manager is the only provider today. */
 export interface AuthProvider {
-  signIn(credentials: { email: string; password: string }): Promise<AuthResult<{ token: string }>>;
+  signIn(credentials: { email: string; password: string }): Promise<AuthResult<{ token: string; userId?: string }>>;
   /** `token` is null while the email still has to be verified. */
   signUp(details: { name: string; email: string; password: string }): Promise<AuthResult<{ token: string | null }>>;
   /** False when the server didn't confirm that the session ended. */
@@ -104,12 +104,15 @@ export class AuthManager implements AuthProvider {
     this.fetch = config.fetch ?? globalThis.fetch;
   }
 
-  async signIn(credentials: { email: string; password: string }): Promise<AuthResult<{ token: string }>> {
+  async signIn(credentials: {
+    email: string;
+    password: string;
+  }): Promise<AuthResult<{ token: string; userId?: string }>> {
     const response = await this.post("/sign-in/email", credentials);
     if (!response.ok) return failure(response.status, await errorCodeOf(response));
     const token = response.headers.get("set-auth-token");
     if (!token) return failure(response.status, undefined);
-    return { ok: true, data: { token } };
+    return { ok: true, data: { token, userId: await userIdOf(response) } };
   }
 
   async signUp(details: {
@@ -180,6 +183,12 @@ function unavailable(cause: unknown): never {
 function failure<T>(status: number, code: string | undefined): AuthResult<T> {
   const ours = authErrorCode(status, code);
   return { ok: false, code: ours, error: AUTH_MESSAGES[ours] };
+}
+
+/** Only used to say who signed in, so a body without it is fine. */
+async function userIdOf(response: Response): Promise<string | undefined> {
+  const body = (await response.json().catch(() => null)) as { user?: { id?: unknown } } | null;
+  return typeof body?.user?.id === "string" ? body.user.id : undefined;
 }
 
 async function errorCodeOf(response: Response): Promise<string | undefined> {

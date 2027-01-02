@@ -5,7 +5,7 @@ import { AuthUnavailableError, type AppSession } from "@/lib/auth/manager";
 import { getSession } from "@/lib/auth/session";
 
 import { getBucket, type BucketClient } from "./client";
-import { getWorkspace, requireWorkspace } from "./workspace";
+import { getWorkspace, requireWorkspace, workspaceFor } from "./workspace";
 
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("@/lib/auth/session", () => ({ getSession: vi.fn() }));
@@ -88,6 +88,25 @@ describe("getWorkspace", () => {
     vi.stubEnv("OWNER_EMAIL", "");
     signedInAs("demo@example.com");
     expect(await scopeOf()).toBe("demo");
+  });
+});
+
+describe("security events", () => {
+  it("logs a refused account", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    signedInAs("other@example.com");
+    await getWorkspace();
+    const line = warn.mock.calls.at(-1)?.[0] as string;
+    expect(JSON.parse(line)).toMatchObject({ event: "access", outcome: "denied", code: "refused", userId: "user-1" });
+    expect(line).not.toContain("@example.com");
+    warn.mockRestore();
+  });
+
+  it("never keeps a user ID on the shared workspace", async () => {
+    signedInAs("owner@example.com");
+    const workspace = await getWorkspace();
+    expect(workspace).toMatchObject({ scope: "personal", userId: "user-1" });
+    expect(workspaceFor("personal")).not.toHaveProperty("userId");
   });
 });
 

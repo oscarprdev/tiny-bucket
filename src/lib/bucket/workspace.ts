@@ -2,8 +2,10 @@ import "server-only";
 import { redirect } from "next/navigation";
 
 import { isDemoSession } from "@/lib/auth/demo";
+import { AuthUnavailableError, type AppSession } from "@/lib/auth/manager";
 import { isOwnerSession } from "@/lib/auth/owner";
 import { getSession } from "@/lib/auth/session";
+import { audit } from "@/lib/security/audit";
 
 import { getBucket, type BucketClient } from "./client";
 import { DEMO_LIMITS, DemoQuota, UnlimitedQuota, type QuotaPolicy } from "./quota";
@@ -23,6 +25,8 @@ export type Workspace = {
   readonly scope: BucketScope;
   readonly bucket: BucketClient;
   readonly quota: QuotaPolicy;
+  /** Who is asking, for the security log. Never set on the cached workspace, which everyone shares. */
+  readonly userId?: string;
 };
 
 /** More than the demo's limits could ever fill: a longer listing means the bucket is full. */
@@ -56,10 +60,22 @@ export function workspaceFor(scope: BucketScope): Workspace {
  * account can never be taken for the owner.
  */
 export async function getWorkspace(): Promise<Workspace | "refused" | null> {
-  const session = await getSession();
-  if (!session) return null;
-  if (isDemoSession(session)) return workspaceFor("demo");
-  return isOwnerSession(session) ? workspaceFor("personal") : "refused";
+  let session: AppSession | null;
+  try {
+    session = await getSession();
+  } catch (error) {
+    if (error instanceof AuthUnavailableError) audit({ event: "access", outcome: "failed", code: "unavailable" });
+    throw error;
+  }
+  if (!session) {
+    audit({ event: "access", outcome: "denied", code: "signed_out" });
+    return null;
+  }
+  const userId = session.user.id;
+  if (isDemoSession(session)) return { ...workspaceFor("demo"), userId };
+  if (isOwnerSession(session)) return { ...workspaceFor("personal"), userId };
+  audit({ event: "access", outcome: "denied", code: "refused", userId });
+  return "refused";
 }
 
 /** Sends signed-out visitors to the login page. A refusal is the caller's to show. */

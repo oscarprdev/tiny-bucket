@@ -4,10 +4,11 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { demoCredentials } from "@/lib/auth/demo";
-import { MIN_PASSWORD_LENGTH, createAuthManager } from "@/lib/auth/manager";
+import { MIN_PASSWORD_LENGTH, createAuthManager, type AuthErrorCode } from "@/lib/auth/manager";
 import { clearFailedLogins, loginRetryAfter, recordFailedLogin } from "@/lib/auth/rate-limit";
 import { endSession, startSession } from "@/lib/auth/session";
 import { pluralize } from "@/lib/format";
+import { audit } from "@/lib/security/audit";
 
 /** `email` is what was typed, so the form can keep it after a failed attempt. */
 export type LoginState = { error: string; email?: string } | null;
@@ -28,11 +29,13 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
   const client = await clientId();
   const retryAfter = loginRetryAfter(client);
   if (retryAfter > 0) {
+    audit({ event: "sign_in", outcome: "denied", code: "rate_limited" });
     return { error: `Too many attempts. Try again in ${pluralize(Math.ceil(retryAfter / 60_000), "minute")}.`, email };
   }
 
   const result = await createAuthManager().signIn({ email, password });
   if (!result.ok) {
+    audit({ event: "sign_in", outcome: outcomeOf(result.code), code: result.code });
     if (result.code === "invalid_credentials") {
       recordFailedLogin(client);
       await new Promise((resolve) => setTimeout(resolve, FAILED_LOGIN_DELAY_MS));
@@ -41,6 +44,7 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
   }
 
   clearFailedLogins(client);
+  audit({ event: "sign_in", outcome: "ok", userId: result.data.userId });
   await startSession(result.data.token);
   redirect(safeNext(next));
 }
@@ -51,8 +55,12 @@ export async function loginAsDemo(next: string): Promise<{ error: string } | und
   if (!demo) return { error: "The demo isn't available right now." };
 
   const result = await createAuthManager().signIn(demo);
-  if (!result.ok) return { error: "Couldn't open the demo. Try again." };
+  if (!result.ok) {
+    audit({ event: "demo_sign_in", outcome: outcomeOf(result.code), code: result.code });
+    return { error: "Couldn't open the demo. Try again." };
+  }
 
+  audit({ event: "demo_sign_in", outcome: "ok", userId: result.data.userId });
   await startSession(result.data.token);
   redirect(safeNext(next));
 }
@@ -66,7 +74,11 @@ export async function signUp(_previous: SignUpState, formData: FormData): Promis
     return { error: `Use a password of at least ${MIN_PASSWORD_LENGTH} characters.` };
 
   const result = await createAuthManager().signUp({ name, email, password });
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) {
+    audit({ event: "sign_up", outcome: outcomeOf(result.code), code: result.code });
+    return { error: result.error };
+  }
+  audit({ event: "sign_up", outcome: "ok" });
 
   // Auth Manager signs the account in right away only when it doesn't require
   // email verification (local setups); otherwise the user verifies first.
@@ -76,8 +88,14 @@ export async function signUp(_previous: SignUpState, formData: FormData): Promis
 }
 
 export async function logout(): Promise<void> {
-  await endSession();
+  const ended = await endSession();
+  audit({ event: "sign_out", outcome: ended ? "ok" : "failed" });
   redirect("/login");
+}
+
+/** An outage is a failure; any other answer is Auth Manager turning the request down. */
+function outcomeOf(code: AuthErrorCode): "denied" | "failed" {
+  return code === "unavailable" ? "failed" : "denied";
 }
 
 /**

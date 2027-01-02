@@ -7,6 +7,7 @@ import { describeError } from "@/lib/bucket/errors";
 import { baseName, isSafePath } from "@/lib/bucket/paths";
 import { getWorkspace, workspaceFor, type Workspace } from "@/lib/bucket/workspace";
 import { isGenericContentType, resolveContentType } from "@/lib/content-type";
+import { audit } from "@/lib/security/audit";
 import type { UploadErrorBody } from "@/lib/upload";
 
 const passthroughHeaders = [
@@ -112,6 +113,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[.
  */
 export async function PUT(request: NextRequest, ctx: RouteContext<"/api/files/[...key]">) {
   if (isFromAnotherSite(request.headers)) {
+    audit({ event: "upload", outcome: "denied", code: "forbidden" });
     return uploadError(403, "forbidden", "Uploads from other sites aren't allowed.");
   }
   let workspace: Workspace | "refused" | null;
@@ -126,7 +128,11 @@ export async function PUT(request: NextRequest, ctx: RouteContext<"/api/files/[.
   if (workspace === "refused") return uploadError(403, "forbidden", NO_ACCESS_MESSAGE);
   const { key } = await ctx.params;
   const path = key.join("/");
-  if (!isSafePath(path)) return uploadError(400, "invalid_input", "That file name isn't allowed.");
+  const who = { scope: workspace.scope, userId: workspace.userId };
+  if (!isSafePath(path)) {
+    audit({ event: "upload", outcome: "denied", code: "invalid_input", ...who });
+    return uploadError(400, "invalid_input", "That file name isn't allowed.");
+  }
 
   // A 0-byte file arrives without a body. It's still a valid upload.
   const body = request.body ?? new ReadableStream<Uint8Array>({ start: (controller) => controller.close() });
@@ -144,10 +150,15 @@ export async function PUT(request: NextRequest, ctx: RouteContext<"/api/files/[.
         overwrite: request.nextUrl.searchParams.get("overwrite") === "1",
       }),
     );
-    if (!guarded.ok) return uploadError(403, "demo_limit", guarded.error);
+    if (!guarded.ok) {
+      audit({ event: "upload", outcome: "denied", code: "demo_limit", ...who });
+      return uploadError(403, "demo_limit", guarded.error);
+    }
+    audit({ event: "upload", outcome: "ok", ...who });
     return Response.json(guarded.value, { status: 201 });
   } catch (error) {
     const { status, code } = error instanceof BucketError ? error : { status: 500, code: "internal" };
+    audit({ event: "upload", outcome: "failed", code, ...who });
     return uploadError(status, code, describeError(error));
   }
 }
