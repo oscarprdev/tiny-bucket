@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 
 import { demoCredentials } from "@/lib/auth/demo";
 import { MIN_PASSWORD_LENGTH, createAuthManager, type AuthErrorCode } from "@/lib/auth/manager";
-import { clearFailedLogins, loginRetryAfter, recordFailedLogin } from "@/lib/auth/rate-limit";
+import { reserveAttempt } from "@/lib/auth/rate-limit";
 import { endSession, startSession } from "@/lib/auth/session";
 import { pluralize } from "@/lib/format";
 import { audit } from "@/lib/security/audit";
@@ -26,24 +26,25 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
   const next = formData.get("next");
   if (!email || !password) return { error: "Enter your email and password.", email: email ?? undefined };
 
-  const client = await clientId();
-  const retryAfter = loginRetryAfter(client);
-  if (retryAfter > 0) {
+  const attempt = reserveAttempt("sign_in", await clientId());
+  if (!attempt.ok) {
     audit({ event: "sign_in", outcome: "denied", code: "rate_limited" });
-    return { error: `Too many attempts. Try again in ${pluralize(Math.ceil(retryAfter / 60_000), "minute")}.`, email };
+    return { error: tooManyAttempts(attempt.retryAfterMs), email };
   }
+  if (attempt.delayMs > 0) await sleep(attempt.delayMs);
 
   const result = await createAuthManager().signIn({ email, password });
   if (!result.ok) {
     audit({ event: "sign_in", outcome: outcomeOf(result.code), code: result.code });
-    if (result.code === "invalid_credentials") {
-      recordFailedLogin(client);
-      await new Promise((resolve) => setTimeout(resolve, FAILED_LOGIN_DELAY_MS));
-    }
+    // Only a wrong password stays counted.
+    if (result.code === "invalid_credentials") await sleep(FAILED_LOGIN_DELAY_MS);
+    else attempt.refund();
     return { error: result.error, email };
   }
 
-  clearFailedLogins(client);
+  // Takes back this attempt only: earlier failures stay, or one account of one's
+  // own would buy unlimited guesses at another.
+  attempt.refund();
   audit({ event: "sign_in", outcome: "ok", userId: result.data.userId });
   await startSession(result.data.token);
   redirect(safeNext(next));
@@ -53,6 +54,11 @@ export async function login(_previous: LoginState, formData: FormData): Promise<
 export async function loginAsDemo(next: string): Promise<{ error: string } | undefined> {
   const demo = demoCredentials();
   if (!demo) return { error: "The demo isn't available right now." };
+  const attempt = reserveAttempt("demo_sign_in", await clientId());
+  if (!attempt.ok) {
+    audit({ event: "demo_sign_in", outcome: "denied", code: "rate_limited" });
+    return { error: tooManyAttempts(attempt.retryAfterMs) };
+  }
 
   const result = await createAuthManager().signIn(demo);
   if (!result.ok) {
@@ -72,6 +78,11 @@ export async function signUp(_previous: SignUpState, formData: FormData): Promis
   if (!name || !email || !password) return { error: "Enter your name, email and password." };
   if (password.length < MIN_PASSWORD_LENGTH)
     return { error: `Use a password of at least ${MIN_PASSWORD_LENGTH} characters.` };
+  const attempt = reserveAttempt("sign_up", await clientId());
+  if (!attempt.ok) {
+    audit({ event: "sign_up", outcome: "denied", code: "rate_limited" });
+    return { error: tooManyAttempts(attempt.retryAfterMs) };
+  }
 
   const result = await createAuthManager().signUp({ name, email, password });
   if (!result.ok) {
@@ -93,6 +104,14 @@ export async function logout(): Promise<void> {
   redirect("/login");
 }
 
+function tooManyAttempts(retryAfterMs: number): string {
+  return `Too many attempts. Try again in ${pluralize(Math.ceil(retryAfterMs / 60_000), "minute")}.`;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 /** An outage is a failure; any other answer is Auth Manager turning the request down. */
 function outcomeOf(code: AuthErrorCode): "denied" | "failed" {
   return code === "unavailable" ? "failed" : "denied";
@@ -102,7 +121,7 @@ function outcomeOf(code: AuthErrorCode): "denied" | "failed" {
  * Identifies the client for the per-client rate limit. Behind a reverse proxy
  * the last X-Forwarded-For entry is the one it added. When Next.js is exposed
  * directly a client can send its own header and dodge this limit, which is why
- * the global limit in rate-limit.ts exists.
+ * rate-limit.ts also slows every sign-in down once many have failed.
  */
 async function clientId(): Promise<string> {
   const list = await headers();

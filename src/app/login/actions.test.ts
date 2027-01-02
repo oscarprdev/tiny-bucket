@@ -45,8 +45,41 @@ afterEach(() => {
 
 const events = () => lines.map((line) => JSON.parse(line) as Record<string, unknown>);
 
+describe("rate limits", () => {
+  it("stops the sixth parallel guess before Auth Manager", async () => {
+    browser.ip = "2.2.2.2";
+    authFetch.mockImplementation(wrongPassword);
+    const results = await Promise.all(Array.from({ length: 6 }, () => login(null, form(credentials))));
+
+    expect(authFetch).toHaveBeenCalledTimes(5);
+    expect(results.at(-1)).toMatchObject({ error: expect.stringMatching(/Too many attempts/) });
+  });
+
+  it("doesn't count an outage as a wrong password", async () => {
+    browser.ip = "3.3.3.3";
+    authFetch.mockImplementation(async () => answer(503, null));
+    for (let attempt = 0; attempt < 6; attempt += 1) await login(null, form(credentials));
+
+    expect(authFetch).toHaveBeenCalledTimes(6);
+  });
+
+  it("limits demo sign-in and sign-up", async () => {
+    browser.ip = "4.4.4.4";
+    authFetch.mockImplementation(signedIn);
+    for (let attempt = 0; attempt < 10; attempt += 1) await loginAsDemo("/files");
+    expect(await loginAsDemo("/files")).toMatchObject({ error: expect.stringMatching(/Too many attempts/) });
+    expect(authFetch).toHaveBeenCalledTimes(10);
+
+    authFetch.mockClear();
+    for (let attempt = 0; attempt < 5; attempt += 1) await signUp(null, form(credentials));
+    expect(await signUp(null, form(credentials))).toMatchObject({ error: expect.stringMatching(/Too many attempts/) });
+    expect(authFetch).toHaveBeenCalledTimes(5);
+  });
+});
+
 describe("security events", () => {
   it("never logs the password, token or email", async () => {
+    browser.ip = "5.5.5.5";
     authFetch.mockImplementationOnce(wrongPassword);
     await login(null, form(credentials));
     authFetch.mockImplementation(signedIn);
