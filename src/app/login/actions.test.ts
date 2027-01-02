@@ -77,6 +77,30 @@ describe("rate limits", () => {
   });
 });
 
+/** The body of the last request to Auth Manager. */
+const sent = () => JSON.parse(authFetch.mock.calls.at(-1)?.[1]?.body as string) as Record<string, unknown>;
+
+describe("passwords", () => {
+  it("sends spaces around a password unchanged", async () => {
+    browser.ip = "6.6.6.6";
+    authFetch.mockImplementation(signedIn);
+    const spaced = { name: " Ada ", email: " Ada@Example.com ", password: "  secret password  " };
+
+    await login(null, form(spaced));
+    expect(sent()).toEqual({ email: "ada@example.com", password: "  secret password  " });
+
+    await signUp(null, form(spaced));
+    expect(sent()).toMatchObject({ name: "Ada", email: "ada@example.com", password: "  secret password  " });
+  });
+
+  it.each(["", "x".repeat(1025)])("refuses an empty or oversized password", async (password) => {
+    browser.ip = "7.7.7.7";
+    expect(await login(null, form({ ...credentials, password }))).toMatchObject({ error: expect.any(String) });
+    expect(await signUp(null, form({ ...credentials, password }))).toMatchObject({ error: expect.any(String) });
+    expect(authFetch).not.toHaveBeenCalled();
+  });
+});
+
 describe("security events", () => {
   it("never logs the password, token or email", async () => {
     browser.ip = "5.5.5.5";

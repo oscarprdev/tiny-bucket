@@ -22,7 +22,7 @@ const MAX_NAME_LENGTH = 100;
 
 export async function login(_previous: LoginState, formData: FormData): Promise<LoginState> {
   const email = text(formData.get("email"), MAX_EMAIL_LENGTH)?.toLowerCase();
-  const password = text(formData.get("password"), MAX_PASSWORD_LENGTH);
+  const password = passwordFrom(formData.get("password"));
   const next = formData.get("next");
   if (!email || !password) return { error: "Enter your email and password.", email: email ?? undefined };
 
@@ -74,7 +74,7 @@ export async function loginAsDemo(next: string): Promise<{ error: string } | und
 export async function signUp(_previous: SignUpState, formData: FormData): Promise<SignUpState> {
   const name = text(formData.get("name"), MAX_NAME_LENGTH);
   const email = text(formData.get("email"), MAX_EMAIL_LENGTH)?.toLowerCase();
-  const password = text(formData.get("password"), MAX_PASSWORD_LENGTH);
+  const password = passwordFrom(formData.get("password"));
   if (!name || !email || !password) return { error: "Enter your name, email and password." };
   if (password.length < MIN_PASSWORD_LENGTH)
     return { error: `Use a password of at least ${MIN_PASSWORD_LENGTH} characters.` };
@@ -133,6 +133,11 @@ function text(value: FormDataEntryValue | null, maxLength: number): string | nul
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
   return trimmed && trimmed.length <= maxLength ? trimmed : null;
+}
+
+/** Passwords go to Auth Manager exactly as typed: spaces are part of them. */
+function passwordFrom(value: FormDataEntryValue | null): string | null {
+  return typeof value === "string" && value && value.length <= MAX_PASSWORD_LENGTH ? value : null;
 }
 
 /** Only follow redirects back into the app, never to another site. */
