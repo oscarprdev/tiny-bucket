@@ -57,30 +57,33 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[.
       download: !tokenScope && search.get("download") === "1",
     });
 
+    // The browser merges a 304's headers into its stored copy, so one must not
+    // replace the type that copy was sent with, or the headers that depend on it.
+    const notModified = upstream.status === 304;
     const headers = new Headers();
     for (const name of passthroughHeaders) {
+      if (notModified && (name === "content-type" || name === "content-disposition")) continue;
       const value = upstream.headers.get(name);
       if (value) headers.set(name, value);
     }
     // Files put in the bucket by other tools often have no useful type. Guess it
     // from the name so images, videos and PDFs still open in the browser.
-    if (isGenericContentType(headers.get("content-type"))) {
+    if (!notModified && isGenericContentType(headers.get("content-type"))) {
       headers.set("content-type", resolveContentType(headers.get("content-type"), baseName(path)));
     }
     const contentType = headers.get("content-type") ?? "";
     // A token only stands in for the session to draw a thumbnail. A 304 has no
     // body and usually no type, so there is nothing to check.
-    if (tokenScope && upstream.status !== 304 && !/^image\//i.test(contentType)) {
+    if (tokenScope && !notModified && !/^image\//i.test(contentType)) {
       await upstream.body?.cancel();
       return new Response("This link only opens images.", { status: 403 });
     }
 
-    // Versioned URLs (?v=<etag>) never change, so the browser can keep them.
+    // The browser asks again before reusing a file, so signing out takes effect.
     // Token requests come from the image optimizer, which turns this into a
-    // public max-age; keep that short so a cached thumbnail can't outlive its token.
-    let cacheControl = search.has("v") ? "private, max-age=31536000, immutable" : "private, no-cache";
-    if (search.has("t")) cacheControl = "private, max-age=86400";
-    headers.set("Cache-Control", cacheControl);
+    // public max-age: 12 hours, the least a token lives. With `no-cache` it would
+    // fall back to its 4 hour default and transform images more often.
+    headers.set("Cache-Control", tokenScope ? "private, max-age=43200" : "private, no-cache");
     headers.set("X-Content-Type-Options", "nosniff");
     headers.set("Referrer-Policy", "no-referrer");
     headers.set("X-Robots-Tag", "noindex, nofollow");
@@ -88,7 +91,9 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[.
     // (the viewer frames PDFs). Browsers refuse to render PDFs in a sandbox, and
     // the PDF viewer is isolated from the page anyway.
     const isPdf = contentType.split(";")[0].trim().toLowerCase() === "application/pdf";
-    headers.set("Content-Security-Policy", isPdf ? "frame-ancestors 'self'" : "sandbox; frame-ancestors 'self'");
+    if (!notModified) {
+      headers.set("Content-Security-Policy", isPdf ? "frame-ancestors 'self'" : "sandbox; frame-ancestors 'self'");
+    }
     if (activeContentType.test(contentType)) {
       headers.set("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(baseName(path))}`);
     }

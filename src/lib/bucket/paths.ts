@@ -71,7 +71,8 @@ export function joinPath(folder: string, name: string): string {
 export function fileUrl(key: string, options: { download?: boolean; version?: string; token?: string } = {}): string {
   const params = new URLSearchParams();
   if (options.download) params.set("download", "1");
-  if (options.version) params.set("v", options.version);
+  // Named `rev` because browsers may still hold year-long copies of the old `?v=` URLs.
+  if (options.version) params.set("rev", options.version);
   if (options.token) params.set("t", options.token);
   const query = params.size ? `?${params}` : "";
   return `/api/files/${encodePath(key)}${query}`;

@@ -9,7 +9,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: {
     // Thumbnails are resized from files streamed by our own route handler.
-    // The `v` query carries the file's ETag so a replaced file gets a new thumbnail.
+    // The `rev` query carries the file's ETag so a replaced file gets a new thumbnail.
     localPatterns: [{ pathname: "/api/files/**" }],
   },
   redirects() {

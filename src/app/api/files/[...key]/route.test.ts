@@ -120,11 +120,31 @@ describe("GET /api/files/[...key]", () => {
     expect((await get("b.pdf")).headers.get("content-security-policy")).toContain("sandbox");
   });
 
-  it("keeps thumbnails fetched with a token cached for a day at most", async () => {
+  it("keeps thumbnails fetched with a token cached for 12 hours at most", async () => {
     download.mockResolvedValue(new Response("png", { headers: { "content-type": "image/png" } }));
     const token = createFileToken("cat.png", "personal");
-    const response = await get("cat.png", `?v=etag&t=${token}`);
-    expect(response.headers.get("cache-control")).toBe("private, max-age=86400");
+    const response = await get("cat.png", `?rev=etag&t=${token}`);
+    expect(response.headers.get("cache-control")).toBe("private, max-age=43200");
+  });
+
+  it.each(["?rev=etag", "?rev=etag&t=junk", "?v=etag", ""])(
+    "makes the browser check a file again before reusing it (%j)",
+    async (query) => {
+      download.mockResolvedValue(new Response("png", { headers: { "content-type": "image/png" } }));
+      expect((await get("cat.png", query)).headers.get("cache-control")).toBe("private, no-cache");
+    },
+  );
+
+  it("keeps a 304 free of type and sandbox headers", async () => {
+    download.mockResolvedValue(
+      new Response(null, { status: 304, headers: { "content-type": "application/octet-stream", etag: '"a"' } }),
+    );
+    const response = await get("scan", "?rev=a");
+    expect(response.status).toBe(304);
+    expect(response.headers.get("etag")).toBe('"a"');
+    expect(response.headers.get("content-type")).toBeNull();
+    expect(response.headers.get("content-security-policy")).toBeNull();
+    expect(response.headers.get("cache-control")).toBe("private, no-cache");
   });
 
   it.each(["application/pdf", "text/plain"])("refuses a token for a file that isn't an image (%s)", async (type) => {
